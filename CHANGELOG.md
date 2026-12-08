@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Neo 0.2.16: NeoKit is built and tested with it, and SDK releases bundle the 0.2.16 archive. Nothing changes in what NeoKit does.
+
 ## 0.1.0-alpha.2
 
 - Neo 0.2.14: NeoKit needs it (`http_async_stopping` in std:http_async, `os_name` in std:process), and SDK releases bundle the 0.2.14 archive.
