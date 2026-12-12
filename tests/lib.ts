@@ -91,9 +91,11 @@ export function literal(text: string): string {
   return out + '"';
 }
 
-/** Native binaries import nothing and, on Linux, have no interpreter or shared libraries. */
+/** Only macOS may import dladdr for Neo stack traces. Linux binaries must be fully static. */
 export function auditBinary(binary: string) {
-  check(run(["nm", "-u", binary]).trim() === "", "undefined symbols in " + binary);
+  const imports = run(["nm", "-u", binary]).trim();
+  check(imports === "" || (process.platform === "darwin" && imports === "_dladdr"),
+    `unexpected imports in ${binary}: ${imports}`);
   if (process.platform === "linux") {
     check(!run(["readelf", "-l", binary]).includes("INTERP"), "ELF interpreter in " + binary);
     check(!run(["readelf", "-d", binary]).includes("NEEDED"), "shared libraries in " + binary);

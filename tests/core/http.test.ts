@@ -16,7 +16,7 @@ neokit(["build", "--out", OUT]);
 const binary = join(OUT, "server");
 const manifest = JSON.parse(readFileSync(join(OUT, "manifest.json"), "utf8"));
 
-test("native binary has no imports", () => auditBinary(binary));
+test("native binary has no unexpected imports", () => auditBinary(binary));
 
 for (const workers of [1, 2]) test(`native SSR with ${workers} worker(s)`, async () => {
   await running(binary, { workers }, async ({ port, process: server }) => {

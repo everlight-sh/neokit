@@ -11,11 +11,11 @@ permissions:
 env:
   # The released Neo the native jobs install, and the SHA-256 of each platform
   # bundle as the release's SHA256SUMS lists them. Change them together, here only.
-  NEO_VERSION: '0.2.16'
+  NEO_VERSION: '0.2.22'
   NEO_SHA256SUMS: |
-    5640c6a56331bcd5612a66ae1646401b43c416b281a2f1f0d941beaa48d826de  neo-0.2.16-linux-x86_64.tar.gz
-    9b229892fc045db097e6f0dca021f08bd4ee29aa1442211e9e7f666b15583a14  neo-0.2.16-linux-arm64.tar.gz
-    79e568f232fc7b67d50d51edecaae9b007219577df38879c830b3438bc677784  neo-0.2.16-darwin-arm64.tar.gz
+    90a61de6bc429ebcb4fa191e5a51bdf462d24413942e4f19eebb14de7eb97146  neo-0.2.22-linux-x86_64.tar.gz
+    9403747a74319aceadeabf25aaaf6f973943c251900fb333ab3f1edc339cfdb4  neo-0.2.22-linux-arm64.tar.gz
+    b74421d6124f361d0395b05efec77d3f3605a5366d05950e0cf27ec70b31090f  neo-0.2.22-darwin-arm64.tar.gz
   # neo.lock pins the neo-libs packages by content; this tag holds those bytes.
   NEO_LIBS_REF: v0.1.1
 

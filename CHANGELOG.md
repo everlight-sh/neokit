@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.3
 
-- Neo 0.2.16: NeoKit is built and tested with it, and SDK releases bundle the 0.2.16 archive. Nothing changes in what NeoKit does.
+- The SDK and CI now use Neo 0.2.22. The runtime keeps replacement HTTP workers under supervision and grows connection buffers on demand.
+- On macOS, the native binary check allows Neo to call `_dladdr` for stack traces. Linux builds still require zero imports and no dynamic loader.
 
 ## 0.1.0-alpha.2
 

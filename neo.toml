@@ -1,6 +1,6 @@
 [package]
 name = "neokit"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 entry = "src/lib.neo"
 
 [dependencies]
