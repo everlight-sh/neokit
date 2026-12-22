@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formURL, navigationURL, message } from "./runtime.js";
+import { formTarget, formURL, navigationURL, message } from "./runtime.js";
 import { safeFragment } from "./stream.js";
 import { Window } from "happy-dom";
 
@@ -22,6 +22,20 @@ describe("fragment sanitizer", () => {
                         '<video poster="javascript:x"></video>', '<div onclick="x"></div>', '<meta http-equiv="refresh" content="0">']) {
       expect(safeFragment(parse(html))).toBe(false);
     }
+    window.happyDOM.abort();
+  });
+});
+
+describe("form target", () => {
+  test("a submit button overrides the address and method, and field names do not hide them", () => {
+    const window = new Window({ url: "https://site.test/page?old=1#part" });
+    for (const key of ["Error", "SyntaxError", "TypeError", "RangeError", "RegExp"]) if (!window[key]) window[key] = globalThis[key];
+    window.document.body.innerHTML = '<form action="/save" method="post"><input name="action" value="x"><input name="method" value="y"><button id="a">Save</button><button id="b" formaction="/preview" formmethod="get">Preview</button></form><form id="plain"></form>';
+    const form = window.document.querySelector("form"), button = id => window.document.getElementById(id), base = window.location.href;
+    expect(formTarget(form, button("a"), base)).toEqual({ action: "https://site.test/save", method: "post" });
+    expect(formTarget(form, null, base)).toEqual({ action: "https://site.test/save", method: "post" });
+    expect(formTarget(form, button("b"), base)).toEqual({ action: "https://site.test/preview", method: "get" });
+    expect(formTarget(button("plain"), null, base)).toEqual({ action: "https://site.test/page?old=1", method: "get" });
     window.happyDOM.abort();
   });
 });

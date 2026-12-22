@@ -22,6 +22,10 @@ to="https://docs.example/start"
 status=301
 query=false
 
+[[redirects]]
+from="/faq"
+to="/pricing#questions"
+
 [security]
 csp="default-src 'self'; img-src 'self' https://cdn.example"
 `,
@@ -69,6 +73,8 @@ fn audit_search(request:WebRequest) -> SearchProps = SearchProps { title="Search
   "app/private-info/page.toml": 'loader="audit_private"\ncache_control="private, max-age=30"\n',
   "app/private-info/page.neo": LIB + 'type PrivateProps = { title:Arr u8 _ }\nfn audit_private(request:WebRequest) -> PrivateProps = PrivateProps { title="Private" }\n',
   "app/private-info/page.view": "@props(title:text)\n<h1>{{ title }}</h1>",
+  "public/Case study (50%).txt": "public file",
+  "public/caf\u00e9.txt": "caf\u00e9",
   "app/feed.xml/route.toml": 'handler="audit_feed"\n',
   "app/feed.xml/route.neo": LIB + 'fn audit_feed(request:WebRequest) -> WebResponse = web_reply(200,"<rss/>","application/rss+xml")\n',
   "app/api/data/route.toml": 'handler="audit_data"\nmethods=["GET","POST"]\ncors=["https://app.example"]\ncors_headers=["content-type","x-token"]\ncsrf=false\n',
@@ -155,6 +161,11 @@ test("audit features", async () => {
       expect((await get("/api/data", undefined, "DELETE")).status).toBe(405);
       const old = await get("/old?x=1");
       expect([old.status, old.last("Location")]).toEqual([308, "/pricing?x=1"]);
+      const faq = await get("/faq?x=1");
+      expect([faq.status, faq.last("Location")]).toEqual([308, "/pricing?x=1#questions"]);
+      expect((await get("/faq")).last("Location")).toBe("/pricing#questions");
+      for (const [path, text] of [["/Case%20study%20(50%25).txt", "public file"], ["/caf%C3%A9.txt", "caf\u00e9"]])
+        expect([path, (await get(path)).text]).toEqual([path, text]);
       const external = await get("/docs-external?x=1");
       expect([external.status, external.last("Location")]).toEqual([301, "https://docs.example/start"]);
 
@@ -179,8 +190,16 @@ test("audit features", async () => {
     expect(existsSync(join(snapshots, "account"))).toBe(false);
     expect(staticManifest.omitted_server_routes).toContain("/account");
     expect(readFileSync(join(snapshots, "404.html"), "utf8")).toContain("Nothing here");
-    expect(readFileSync(join(snapshots, "_redirects"), "utf8")).toBe("/old /pricing 308\n/docs-external https://docs.example/start 301\n");
+    expect(readFileSync(join(snapshots, "_redirects"), "utf8")).toBe("/old /pricing 308\n/docs-external https://docs.example/start 301\n/faq /pricing#questions 308\n");
     expect(readFileSync(join(snapshots, "_headers"), "utf8")).toBe("/*\n  Content-Security-Policy: " + CSP + "\n");
     expect(readFileSync(join(snapshots, "index.html"), "utf8")).toContain('name="description"');
+  });
+});
+
+test("a guarded page cannot be cached", async () => {
+  await withTemporary("neokit-guard-cache-", async work => {
+    const app = join(work, "app");
+    writeTree(app, { ...FILES, "app/account/page.toml": 'loader="audit_account"\nguard="audit_guard"\ncache_ttl=60\n' });
+    expect(() => neokit(["build", "--app", app, "--out", join(work, "server")])).toThrow("guarded pages cannot use cache_ttl");
   });
 });

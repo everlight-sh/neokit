@@ -4,9 +4,9 @@ HTML-first applications with native Neo SSR, static export, typed templates and 
 
 ## Start
 
-The [alpha release guide](docs/alpha-release.md) covers installation, the standalone starter, and HTTPS deployment of Meridian. Maintainers can create the source SDK with `./neokit release --neo-archive neo-0.2.22.tar.gz --neo-sha256 "$NEO_SHA256" --out build/neokit-0.1.0-alpha.3.tar.gz`, using the multi-platform Neo 0.2.22 release archive.
+The [alpha release guide](docs/alpha-release.md) covers installation, the standalone starter, and HTTPS deployment of Meridian. Maintainers can create the source SDK with `./neokit release --neo-archive neo-0.2.28.tar.gz --neo-sha256 "$NEO_SHA256" --out build/neokit-0.1.0-alpha.3.tar.gz`, using the multi-platform Neo 0.2.28 release archive.
 
-The `neokit` command is a small POSIX sh launcher for NeoKit's native CLI, which is written in Neo (`cli/`). Its first run builds the CLI with Neo and caches the executable under `${XDG_CACHE_HOME:-~/.cache}/neokit/cli`, keyed by the CLI sources and the toolchain, so later runs start it directly. NeoKit needs native Neo 0.2.22 or newer, Bun and Clang/LLVM: Bun bundles browser modules, and Neo uses LLVM to build the CLI and the server. Image variants also need libvips (`vips` and `vipsheader`). Neo compiles its runtime once and caches it under `~/.cache/neo`, so only the first build on a machine pays for it. Use the bundled SDK or set `NEO_HOME` to an installed native Neo toolchain when developing from a checkout. Keep `neo-libs` beside the NeoKit checkout. Dependencies are source packages pinned by `neo.lock`.
+The `neokit` command is a small POSIX sh launcher for NeoKit's native CLI, which is written in Neo (`cli/`). Its first run builds the CLI with Neo and caches the executable under `${XDG_CACHE_HOME:-~/.cache}/neokit/cli`, keyed by the CLI sources and the toolchain, so later runs start it directly. NeoKit needs native Neo 0.2.28 or newer, Bun and Clang/LLVM: Bun bundles browser modules, and Neo uses LLVM to build the CLI and the server. Image variants also need libvips (`vips` and `vipsheader`). Neo compiles its runtime once and caches it under `~/.cache/neo`, so only the first build on a machine pays for it. Use the bundled SDK or set `NEO_HOME` to an installed native Neo toolchain when developing from a checkout. Keep `neo-libs` beside the NeoKit checkout. Dependencies are source packages pinned by `neo.lock`.
 
 ```sh
 bun install --frozen-lockfile
@@ -59,7 +59,7 @@ A page configuration names a loader (`loader="load"`) and chooses `mode="ssr"` o
 
 More page options:
 
-- `guard="signed_in"` names an `effect fn(WebRequest) -> WebResponse` that runs before the loader. `web_continue()` lets the page render; any other response is sent instead, and an empty 404 shows `not-found.view`. Guarded pages are never exported.
+- `guard="signed_in"` names an `effect fn(WebRequest) -> WebResponse` that runs before the loader. `web_continue()` lets the page render; any other response is sent instead, and an empty 404 shows `not-found.view`. Guarded pages are never exported and cannot use `cache_ttl`.
 - `paths_fn="all_posts"` names a function returning `Arr (Arr u8 _) _` that lists a dynamic route's pages at build time, like `generateStaticParams`. It can be combined with `paths`. A `mode="static"` dynamic route serves exactly the listed paths and answers 404 for others.
 - `cache_control="private, max-age=30"` sets the header of an uncached SSR page; other SSR pages send `no-store`.
 

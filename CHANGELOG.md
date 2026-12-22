@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- The SDK and CI now use Neo 0.2.28.
+- `neokit build` refuses a guarded page with a `cache_ttl`. Cached pages are public, so the first visitor's page was served to everyone after.
+- Templates: a loop variable keeps its type inside its own loop only. A name used again after or in another loop was checked with the wrong type, so its use in a link or other attribute could be allowed or refused by mistake.
+- Templates: an unterminated tag, comment or element is now an error. A script after `&#` or a stray `&` in the text is seen, and gets the same checks as any other.
+- A stale section fragment is refreshed in the background, as a stale page is. It was served stale until the page itself was refreshed.
+- Public files whose names have spaces, `#`, `%` or accents work in builds, static exports and `neokit dev`.
+- A redirect that adds a query puts it before the `#fragment`.
+- `neokit dev` keeps showing a failed build after a CSS edit, and sees an edit made during the first build.
+- Browser runtime: forms follow a submit button's `formaction` and `formmethod`, and work with a field named `action`. Back and forward between `#` links no longer load the page again, a failed back or forward loads the page in full, and a malformed `#` link no longer stops navigation.
+- Browser runtime: a windowed list keeps its place when rows near the end change height.
+
 ## 0.1.0-alpha.3
 
 - The SDK and CI now use Neo 0.2.22. The runtime keeps replacement HTTP workers under supervision and grows connection buffers on demand.

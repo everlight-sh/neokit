@@ -396,6 +396,7 @@ private fn gen_page_config(borrow config:Json, borrow config_path:Arr u8 _, borr
     else if control.present && (ttl.value!=0 || is_static) then gen_page_err(concat(at,"cache_control is for uncached SSR pages; cache_ttl and static pages set their own")) else
     let guard=gen_optional_name(config,"guard",config_path)? in
     if len(guard)>0 && is_static then gen_page_err(concat(at,"static pages are prerendered and cannot run a guard"))
+    else if len(guard)>0 && ttl.value>0 then gen_page_err(concat(at,"guarded pages cannot use cache_ttl: cached pages are public"))
     else if len(guard)>0 && exported.present && exported.value then gen_page_err(concat(at,"guarded pages cannot be exported")) else
     let paths_fn=gen_optional_name(config,"paths_fn",config_path)? in
     Ok::<GenPageConfig,Arr u8 _>(GenPageConfig { loader=loader.value, mode=mode.value, client=client.value,
@@ -788,12 +789,14 @@ fn gen_redirect_rules(borrow config:Json) -> Result<Arr GenRedirect _,Arr u8 _>
         else if !text_distinct(arr(i in 0..len(s.rules)) gen_redirect_at(s.rules,i).source) then Err::<Arr GenRedirect _,Arr u8 _>("Duplicate redirect source")
         else Ok::<Arr GenRedirect _,Arr u8 _>(s.rules)
     }
-; redirect_response(rule).
+; redirect_response(rule). The query goes before a fragment.
 fn gen_redirect_response(borrow rule:GenRedirect) -> Arr u8 _
-  = let target=tpl_literal(rule.target) in
+  = let parts=text_partition(rule.target,"#") in let place=parts.before in
+    let fragment=text_from(rule.target,len(place)) in
     let location=if rule.query
-      then concat("concat(",target,",if len(request.query)>0 then concat(",tpl_literal(if text_contains(rule.target,"?") then "&" else "?"),",request.query) else \"\")")
-      else target in
+      then concat("concat(",tpl_literal(place),",if len(request.query)>0 then concat(",tpl_literal(if text_contains(place,"?") then "&" else "?"),",request.query) else \"\"",
+        if len(fragment)>0 then concat(",",tpl_literal(fragment)) else text_empty(),")")
+      else tpl_literal(rule.target) in
     if rule.absolute then gen_header(concat("web_status(web_reply(200,\"\",\"text/plain; charset=utf-8\"),",text_int(rule.status),")"),"Location",location)
     else concat("web_redirect(",location,",",text_int(rule.status),")")
 
@@ -1115,7 +1118,7 @@ private fn gen_cached_code(borrow route:GenRoute, borrow identity:Arr u8 _) -> A
       "let force=len(configured)>=32 && crypto_equal(configured,supplied) in ",
       "if hit.present && !force then let split=str_find(hit.value,\"\\n\") in let until=int_parse(str_slice(hit.value,0,split.value)) in ",
       "let stale=until.ok && until.value<=request.stamp in "),
-      concat("let queued=if stale && len(configured)>=32 && !fragment then web_cache_enqueue(cache,entry,concat(request.path,if len(request.query)>0 then concat(\"?\",request.query) else \"\"),request.stamp) else int_ok(0) in ",
+      concat("let queued=if stale && len(configured)>=32 then web_cache_enqueue(cache,entry,concat(request.path,if len(request.query)>0 then concat(\"?\",request.query) else \"\",if fragment then \" fragment\" else \"\"),request.stamp) else int_ok(0) in ",
       "neokit_cached(web_reply(200,str_slice(hit.value,split.value+1,len(hit.value)),\"text/html; charset=utf-8\"),",control,",if stale then \"STALE\" else \"HIT\") else ",
       "let response=web_document(render_",key,"(request,fragment)) in "),
       concat("let stored=web_cache_write(cache,entry,concat(int_text(request.stamp+",text_int(route.ttl*1000),"),\"\\n\",response.body),request.stamp,",text_int((route.ttl+route.stale)*1000),") in ",
@@ -1325,6 +1328,12 @@ private fn gen_dispatch_routes(borrow server:GenServer, borrow site:GenSite, bor
             push(out,MetaPair { key=api.url, value=concat("if ",gen_route_condition(api.url)," then (if !",gen_allowed_method(api.allowed),
               " then web_method_not_allowed(",gen_methods_text(api.allowed),") else ",response,") else") }), i+1) yield out in
     Ok::<Arr MetaPair _,Arr u8 _>(all)
+; A file's URL path as browsers send it: a public file may be named "Case study.pdf".
+private fn gen_url_byte(byte:i64) -> Arr u8 _
+  = if byte<=32 || byte>=127 || byte==34 || byte==35 || byte==37 || byte==60 || byte==62 || byte==63 || byte==94 || byte==96 || byte==123 || byte==125
+    then concat("%",str_slice("0123456789ABCDEF",byte/16,byte/16+1),str_slice("0123456789ABCDEF",byte%16,byte%16+1)) else arr(i in 0..1) u8(byte)
+fn gen_url_path(borrow path:Arr u8 _) -> Arr u8 _
+  = loop (out=text_empty(), i=0) while i<len(path) next (concat(out,gen_url_byte(text_byte(path,i))), i+1) yield out
 ; generated/server.neo.
 private fn gen_server_code(borrow server:GenServer, borrow site:GenSite, borrow routes:Arr GenRoute _, borrow common:GenCommon,
     borrow files:Arr MetaPair _, borrow public:Arr Arr u8 _ _, borrow snapshots:Arr MetaPair _) -> Result<Arr u8 _,Arr u8 _>
@@ -1337,7 +1346,7 @@ private fn gen_server_code(borrow server:GenServer, borrow site:GenSite, borrow 
       next (let file=gen_pair_at(files,i) in let url=file.key in
             if dev && (text_starts(url,"/_web/") || text_member(public,url)) then out else
             let control=if text_starts(url,"/_web/") && !text_equal(url,"/_web/neokit-client.js") then gen_immutable() else gen_revalidate() in
-            push(out,concat("if str_equal(request.path,",tpl_literal(url),") then ",gen_embedded_response(file.value,gen_content_type(url),control)," else")), i+1) yield out in
+            push(out,concat("if str_equal(request.path,",tpl_literal(gen_url_path(url)),") then ",gen_embedded_response(file.value,gen_content_type(url),control)," else")), i+1) yield out in
     let health=push(embedded,concat("if str_equal(request.path,\"/healthz\") then (if !",gen_get_head()," then web_method_not_allowed(\"GET, HEAD\") else web_json(",tpl_literal("{\"ok\":true}"),")) else")) in
     let status=if dev then push(health,concat("if str_equal(request.path,\"/_neokit/dev\") then web_json(let status=fs_read(env_get(\"NEOKIT_DEV_STATUS\").value) in if status.ok then status.value else ",
       tpl_literal("{\"revision\":0,\"error\":null}"),") else")) else health in

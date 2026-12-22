@@ -60,9 +60,14 @@ export function windowedList(parent,{viewport,key,create,update,readKey,rowHeigh
       const found=new Map();next.forEach((item,index)=>{const id=String(key(item));if(found.has(id))throw new Error(`Duplicate list key: ${id}`);found.set(id,index);});
       items=next;indexes=found;
       if(!retain){parent.replaceChildren();patch=makePatch();}
-      if(preserveAnchor&&oldIndex!==undefined&&indexes.has(anchor))viewport.scrollTop=Math.max(0,indexes.get(anchor)*rowHeight+offset);
-      const max=Math.max(0,items.length*rowHeight-viewport.clientHeight);if(viewport.scrollTop>max)viewport.scrollTop=max;
-      return draw();
+      let top=viewport.scrollTop;
+      if(preserveAnchor&&oldIndex!==undefined&&indexes.has(anchor))top=Math.max(0,indexes.get(anchor)*rowHeight+offset);
+      top=Math.min(top,Math.max(0,items.length*rowHeight-viewport.clientHeight));
+      if(viewport.scrollTop!==top)viewport.scrollTop=top;
+      const drawn=draw();
+      // A longer list has room for the position only once it is drawn.
+      if(Math.abs(viewport.scrollTop-top)<1)return drawn;
+      viewport.scrollTop=top;return draw();
     },
     render:draw,
     scrollToIndex(index){

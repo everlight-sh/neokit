@@ -1,5 +1,6 @@
 import "std:http_server"
 import "std:io"
+import "std:url"
 
 ; Development builds read assets and public files from disk on each request,
 ; so editing CSS, browser modules or public files leaves the compiled program
@@ -8,7 +9,7 @@ fn neokit_ends(text:Arr u8 n,suffix:Arr u8 m) -> bool
   = m<=n && str_equal(str_slice(text,n-m,n),suffix)
 fn neokit_safe_relative(path:Arr u8 n) -> bool
   = n>=1 && n<=512 && str_byte(path,0)!=47 && !str_find(path,"..").present && !str_find(path,"//").present &&
-    loop(i=0,ok=true) while ok && i<n next(i+1,let c=str_byte(path,i) in c>=65 && c<=90 || c>=97 && c<=122 || c>=48 && c<=57 || c==45 || c==95 || c==46 || c==47) yield ok
+    loop(i=0,ok=true) while ok && i<n next(i+1,let c=str_byte(path,i) in c>=32 && c!=92 && c!=127) yield ok
 fn neokit_mime(path:Arr u8 n) -> Arr u8 _
   = if neokit_ends(path,".js") || neokit_ends(path,".mjs") then "text/javascript; charset=utf-8"
     else if neokit_ends(path,".css") then "text/css; charset=utf-8"
@@ -27,8 +28,9 @@ fn neokit_mime(path:Arr u8 n) -> Arr u8 _
     else if neokit_ends(path,".woff") then "font/woff"
     else "application/octet-stream"
 ; Status zero (web_continue) means no such file, so dispatch can go on.
-effect fn neokit_dev_read(root:Arr u8 n,relative:Arr u8 m) -> WebResponse
-  = if !neokit_safe_relative(relative) then web_continue() else
+effect fn neokit_dev_read(root:Arr u8 n,encoded:Arr u8 m) -> WebResponse
+  = let decoded=url_decode(encoded,false) in let relative=if decoded.ok then decoded.value else "" in
+    if !neokit_safe_relative(relative) then web_continue() else
     let data=fs_read(concat(root,"/",relative)) in if !data.ok then web_continue() else
     web_with_header(web_reply(200,data.value,neokit_mime(relative)),"Cache-Control","no-store")
 effect fn neokit_dev_asset(root:Arr u8 n,relative:Arr u8 m) -> WebResponse

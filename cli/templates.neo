@@ -357,17 +357,46 @@ private fn tpl_for_scan(borrow body:Arr u8 _, p:i64) -> TplForScan
     TplForScan { ok=true, end=g+2, item=tpl_slice(body,b,c), index=if grouped then tpl_slice(body,g2,g3) else tpl_empty(),
                  source=tpl_slice(body,e,f) }
 
-type TplLocals = { kinds:Arr TplPair _, p:i64 }
-private fn tpl_locals_step(borrow body:Arr u8 _, borrow types:Arr TplType _, move s:TplLocals) -> TplLocals
-  = let m=tpl_for_scan(body,s.p) in
+; A loop variable holds its kind from the for directive to its endfor (end is
+; -1 while it is open). A name can be reused by a later loop with another kind,
+; so an attribute is checked with the kinds in scope at its tag.
+type TplScope = { key:Arr u8 _, kind:Arr u8 _, start:i64, end:i64 }
+type TplLocals = { scopes:Arr TplScope _, marks:Arr i64 _, p:i64 }
+private fn tpl_kinds_at(borrow props:Arr TplPair _, borrow scopes:Arr TplScope _, p:i64) -> Arr TplPair _
+  = loop (kinds=props, i=0) while i<len(scopes)
+      next (if i>=0 && i<len(scopes) && scopes[i].start<=p && (scopes[i].end<0 || p<scopes[i].end) then tpl_put(kinds,scopes[i].key,scopes[i].kind) else kinds,
+            i+1) yield kinds
+private fn tpl_endfor_at(borrow body:Arr u8 _, p:i64) -> bool
+  = tpl_b(body,p)==123 && tpl_b(body,p+1)==37 &&
+    (let a=tpl_skip_space(body,p+2) in bytes_match_at(body,a,"endfor") && bytes_match_at(body,tpl_skip_space(body,a+6),"%}"))
+private fn tpl_locals_step(borrow body:Arr u8 _, borrow props:Arr TplPair _, borrow types:Arr TplType _, move s:TplLocals) -> TplLocals
+  = if tpl_endfor_at(body,s.p) then
+      (let open=len(s.marks) in if open==0 then s with { p=s.p+1 } else
+       let from=check open>0 in s.marks[open-1] in let left=open-1 in check left>=0 in
+       TplLocals { scopes=arr(i in 0..len(s.scopes)) if i>=from && s.scopes[i].end<0 then s.scopes[i] with { end=s.p } else s.scopes[i],
+                   marks=arr(i in 0..left) check i>=0 && i<open in s.marks[i], p=s.p+1 }) else
+    let m=tpl_for_scan(body,s.p) in
     if !m.ok then s with { p=s.p+1 } else
-    let kind=match tpl_resolve_kind(m.source,s.kinds,types) { None => tpl_empty(), Some(k) => k } in
-    let typed=if tpl_ends(kind,"[]") then tpl_put(s.kinds,m.item,tpl_slice(kind,0,len(kind)-2)) else s.kinds in
-    TplLocals { kinds=if len(m.index)>0 then tpl_put(typed,m.index,"int") else typed, p=m.end }
+    let kind=match tpl_resolve_kind(m.source,tpl_kinds_at(props,s.scopes,s.p),types) { None => tpl_empty(), Some(k) => k } in
+    let item=if tpl_ends(kind,"[]") then tpl_slice(kind,0,len(kind)-2) else tpl_empty() in
+    let marks=push(s.marks,len(s.scopes)) in
+    let scopes=push(s.scopes,TplScope { key=m.item, kind=item, start=m.end, end= -1 }) in
+    TplLocals { scopes=if len(m.index)>0 then push(scopes,TplScope { key=m.index, kind="int", start=m.end, end= -1 }) else scopes, marks=marks, p=m.end }
+; The body as the HTML checks read it: a directive is not markup, so the
+; characters HTML gives a meaning to are blank inside {% ... %}. Lengths and
+; positions stay the same.
+private fn tpl_blank_directive(borrow token:Arr u8 _) -> Arr u8 _
+  = if tpl_b(token,1)!=37 then token else
+    arr(i in 0..len(token)) if token[i]==u8(60) || token[i]==u8(62) || token[i]==u8(38) || token[i]==u8(34) || token[i]==u8(39) then u8(32) else token[i]
+private fn tpl_markup(borrow body:Arr u8 _) -> Arr u8 _
+  = if !tpl_contains(body,"{%") then body else
+    let words=tpl_tokens(body) in
+    tpl_join(loop (out=tpl_no_words(), i=0) while i<len(words)
+      next (push(out,if i%2==0 then tpl_word_at(words,i) else tpl_blank_directive(tpl_word_at(words,i))), i+1) yield out,"")
 
 ; ----- html.parser.HTMLParser(convert_charrefs=False).feed(body), as the
-; 3.12 standard library implements it; close() is never called, so an
-; unterminated construct ends parsing without being reported.
+; 3.12 standard library implements it, except that parsing never ends early:
+; an unterminated tag, comment or element is an error, and a lone "&" is text.
 
 private fn tpl_ws5(b:i64) -> bool = b==9 || b==10 || b==12 || b==13 || b==32       ; [\t\n\r\f ]
 private fn tpl_tag_stop(b:i64) -> bool = tpl_ws5(b) || b==47 || b==62               ; [\t\n\r\f />]
@@ -491,7 +520,7 @@ private fn tpl_key_search(borrow raw:Arr u8 _, borrow key:Arr u8 _) -> bool
     loop (p=0, found=false) while !found && p<len(raw)
       next (p+tpl_width(raw,p), tpl_space(tpl_code(raw,p)) && tpl_key_at(raw,p+tpl_width(raw,p),key)) yield found
 
-type TplVal = { path:Arr u8 _, kinds:Arr TplPair _, types:Arr TplType _ }
+type TplVal = { path:Arr u8 _, kinds:Arr TplPair _, types:Arr TplType _, scopes:Arr TplScope _ }
 private fn tpl_any_html(borrow v:TplVal, borrow names:Arr Arr u8 _ _) -> bool
   = loop (i=0, found=false) while !found && i<len(names) next (i+1, tpl_kind_is(tpl_word_at(names,i),v.kinds,v.types,"html")) yield found
 ; The Validator's checks of one attribute: the error (without the path) or "".
@@ -516,6 +545,10 @@ private fn tpl_attr_check(borrow v:TplVal, borrow attr:TplAttr, refresh:bool, bo
 type TplHp = { pos:i64, mode:i64, elem:Arr u8 _, raw:Arr Arr u8 _ _, stop:bool, err:Arr u8 _ }
 private fn tpl_hp_fail(move s:TplHp, borrow v:TplVal, borrow msg:Arr u8 _) -> TplHp
   = if s.stop then s else s with { err=concat(v.path,": ",msg), stop=true }
+; A construct that does not end in this template: what follows it, here or in the
+; page it is included in, would be read as part of it and go unchecked.
+private fn tpl_hp_open(move s:TplHp, borrow v:TplVal) -> TplHp
+  = tpl_hp_fail(s,v,"unterminated HTML tag, comment or element")
 private fn tpl_hp_data(move s:TplHp, borrow v:TplVal, borrow body:Arr u8 _, a:i64, b:i64) -> TplHp
   = if len(s.raw)>0 && tpl_has_open(tpl_slice(body,a,b)) then tpl_hp_fail(s,v,"interpolation inside script/style is not supported") else s
 private fn tpl_hp_comment_data(move s:TplHp, borrow v:TplVal, borrow body:Arr u8 _, a:i64, b:i64) -> TplHp
@@ -527,8 +560,9 @@ private fn tpl_hp_start(borrow v:TplVal, move s:TplHp, borrow tag:Arr u8 _, borr
     if tpl_eq(tag,"script") && !(src.has && len(src.value)>0) then tpl_hp_fail(pushed,v,"use external JavaScript modules, not inline scripts") else
     let equiv=tpl_strip(tpl_attr_get(attrs,"http-equiv").value) in
     let refresh=tpl_eq(tag,"meta") && len(equiv)==7 && tpl_ascii_ci_at(equiv,0,"refresh") in
+    let scoped=if tpl_has_open(raw) then v with { kinds=tpl_kinds_at(v.kinds,v.scopes,s.pos) } else v in
     let err=loop (i=0, err=tpl_empty()) while len(err)==0 && i<len(attrs)
-      next (i+1, if i>=0 && i<len(attrs) then tpl_attr_check(v,attrs[i],refresh,raw) else tpl_empty()) yield err in
+      next (i+1, if i>=0 && i<len(attrs) then tpl_attr_check(scoped,attrs[i],refresh,raw) else tpl_empty()) yield err in
     if len(err)>0 then tpl_hp_fail(pushed,v,err) else pushed
 private fn tpl_hp_end(move s:TplHp, borrow tag:Arr u8 _) -> TplHp
   = if len(s.raw)>0 && tpl_eq(tpl_word_at(s.raw,len(s.raw)-1),tag) then s with { raw=tpl_pop(s.raw) } else s
@@ -558,7 +592,7 @@ private fn tpl_start_attr(borrow body:Arr u8 _, move st:TplStartTag) -> TplStart
 ; parse_starttag at s.pos (a '<' and an ASCII letter).
 private fn tpl_hp_starttag(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> TplHp
   = let i=s.pos in let endpos=tpl_locate_tag_end(body,i+1) in
-    if tpl_b(body,endpos-1)!=62 then s with { stop=true } else
+    if tpl_b(body,endpos-1)!=62 then tpl_hp_open(s,v) else
     let name_end=tpl_tag_name_end(body,i+1) in
     let tag=text_lower_unicode(tpl_slice(body,i+1,name_end)) in
     let parsed=loop (st=TplStartTag { k=tpl_tag_space(body,name_end), attrs=tpl_no_attrs(), done=false }) while !st.done && st.k<endpos
@@ -574,15 +608,15 @@ private fn tpl_hp_starttag(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) 
 ; parse_bogus_comment at s.pos ('<!' or '</').
 private fn tpl_hp_bogus(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> TplHp
   = let close=tpl_find_byte(body,62,s.pos+2) in
-    if close<0 then s with { stop=true } else
+    if close<0 then tpl_hp_open(s,v) else
     let checked=tpl_hp_comment_data(s,v,body,s.pos+2,close) in if checked.stop then checked else checked with { pos=close+1 }
 ; parse_endtag at s.pos ('</').
 private fn tpl_hp_endtag(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> TplHp
   = let i=s.pos in
-    if tpl_find_byte(body,62,i+2)<0 then s with { stop=true }
+    if tpl_find_byte(body,62,i+2)<0 then tpl_hp_open(s,v)
     else if !tpl_alpha(tpl_b(body,i+2)) then (if tpl_b(body,i+2)==62 then s with { pos=i+3 } else tpl_hp_bogus(body,v,s))
     else let end=tpl_locate_tag_end(body,i+2) in
-    if tpl_b(body,end-1)!=62 then s with { stop=true } else
+    if tpl_b(body,end-1)!=62 then tpl_hp_open(s,v) else
     let tag=text_lower_unicode(tpl_slice(body,i+2,tpl_tag_name_end(body,i+2))) in
     tpl_hp_end(s,tag) with { pos=end, mode=0, elem=tpl_empty() }
 ; parse_comment at s.pos ('<!--').
@@ -593,20 +627,20 @@ private fn tpl_hp_comment(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -
       yield found in
     let end=if close>=0 then (if tpl_b(body,close+2)==62 then close+3 else close+4)
       else if tpl_b(body,i+4)==62 then i+5 else if tpl_b(body,i+4)==45 && tpl_b(body,i+5)==62 then i+6 else -1 in
-    if end<0 then s with { stop=true } else
+    if end<0 then tpl_hp_open(s,v) else
     let checked=tpl_hp_comment_data(s,v,body,i+4,if close>=0 then close else i+4) in
     if checked.stop then checked else checked with { pos=end }
-private fn tpl_hp_until(borrow body:Arr u8 _, move s:TplHp, from:i64) -> TplHp
-  = let close=tpl_find_byte(body,62,from) in if close<0 then s with { stop=true } else s with { pos=close+1 }
+private fn tpl_hp_until(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp, from:i64) -> TplHp
+  = let close=tpl_find_byte(body,62,from) in if close<0 then tpl_hp_open(s,v) else s with { pos=close+1 }
 ; parse_html_declaration at s.pos ('<!' but not '<!--').
 private fn tpl_hp_declaration(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> TplHp
   = let i=s.pos in
     if bytes_match_at(body,i,"<![CDATA[") then
-      (let close=tpl_find(body,"]]>",i+9) in if close<0 then s with { stop=true } else s with { pos=close+3 })
-    else if tpl_ascii_ci_at(body,i,"<!doctype") then tpl_hp_until(body,s,i+9)
+      (let close=tpl_find(body,"]]>",i+9) in if close<0 then tpl_hp_open(s,v) else s with { pos=close+3 })
+    else if tpl_ascii_ci_at(body,i,"<!doctype") then tpl_hp_until(body,v,s,i+9)
     else if bytes_match_at(body,i,"<![") then
       (let close=tpl_find_byte(body,62,i+3) in
-       if close<0 then s with { stop=true }
+       if close<0 then tpl_hp_open(s,v)
        else if tpl_b(body,close-1)==93 then s with { pos=close+1 }
        else let checked=tpl_hp_comment_data(s,v,body,i+2,close) in if checked.stop then checked else checked with { pos=close+1 })
     else tpl_hp_bogus(body,v,s)
@@ -615,12 +649,11 @@ private fn tpl_hp_lt(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> Tpl
     if tpl_alpha(b) then tpl_hp_starttag(body,v,s)
     else if b==47 then tpl_hp_endtag(body,v,s)
     else if bytes_match_at(body,i,"<!--") then tpl_hp_comment(body,v,s)
-    else if b==63 then tpl_hp_until(body,s,i+2)
+    else if b==63 then tpl_hp_until(body,v,s,i+2)
     else if b==33 then tpl_hp_declaration(body,v,s)
     else if i+1<len(body) then s with { pos=i+1 }
-    else s with { stop=true }
-; A '&' in data: a character or entity reference, a lone '&', or the end of
-; what feed() can parse.
+    else tpl_hp_open(s,v)
+; A '&' in data: a character or entity reference, or text.
 private fn tpl_hp_amp(borrow body:Arr u8 _, move s:TplHp) -> TplHp
   = let i=s.pos in let n=len(body) in
     if tpl_b(body,i+1)==35 then
@@ -629,8 +662,7 @@ private fn tpl_hp_amp(borrow body:Arr u8 _, move s:TplHp) -> TplHp
       let start=if tpl_ascii_digit(tpl_b(body,i+2)) then i+2 else if hex && text_hex_value(tpl_b(body,i+3))>=0 then i+3 else -1 in
       let end=if start<0 then -1 else loop (j=start) while tpl_ref_digit(tpl_b(body,j),if start==i+3 then 16 else 10) next (j+1) yield j in
       if start>=0 && end<n && text_hex_value(tpl_b(body,end))<0 then s with { pos=if tpl_b(body,end)==59 then end+1 else end }
-      else if tpl_find_byte(body,59,i)>=0 then s with { pos=i+2, stop=true }
-      else s with { stop=true }
+      else s with { pos=i+2 }
     else
       ; entityref: &([a-zA-Z][-.a-zA-Z0-9]*)[^a-zA-Z0-9], backtracking to a
       ; '-' or '.' when the name runs to the end.
@@ -639,12 +671,11 @@ private fn tpl_hp_amp(borrow body:Arr u8 _, move s:TplHp) -> TplHp
       let back=loop (j=e-1, found= -1) while found<0 && j>=i+2 next (j-1, if tpl_b(body,j)==45 || tpl_b(body,j)==46 then j else -1) yield found in
       if first && e<n then s with { pos=if tpl_b(body,e)==59 then e+1 else e }
       else if first && back>=0 then s with { pos=back }
-      else if first then s with { stop=true }
-      else if i+1<n then s with { pos=i+1 }
-      else s with { stop=true }
+      else if first then s with { pos=e }
+      else s with { pos=i+1 }
 private fn tpl_hp_step(borrow body:Arr u8 _, borrow v:TplVal, move s:TplHp) -> TplHp
   = let i=s.pos in let found=tpl_interesting(body,s.mode,s.elem,i) in
-    if found<0 && s.mode!=0 then s with { stop=true } else
+    if found<0 && s.mode!=0 then tpl_hp_open(s,v) else
     let j=if found<0 then len(body) else found in
     let shown=if i<j then tpl_hp_data(s,v,body,i,j) else s in
     if shown.stop then shown
@@ -656,8 +687,10 @@ fn tpl_validate_html(borrow template:TplTemplate) -> Result<bool,Arr u8 _>
   = let body=template.body in
     let scan=loop (st=TplScan { i=0, in_tag=false, quote=0, bad=false }) while !st.bad && st.i<len(body) next (tpl_scan_step(body,st)) yield st in
     if scan.bad then Err::<bool,Arr u8 _>(concat(template.path,": dynamic tag/attribute syntax is not supported")) else
-    let locals=loop (st=TplLocals { kinds=template.props, p=0 }) while st.p<len(body) next (tpl_locals_step(body,template.types,st)) yield st in
-    let v=TplVal { path=template.path, kinds=locals.kinds, types=template.types } in
+    let locals=loop (st=TplLocals { scopes=arr(i in 0..0) TplScope { key="", kind="", start=0, end=0 }, marks=arr(i in 0..0) 0, p=0 })
+      while st.p<len(body) next (tpl_locals_step(body,template.props,template.types,st)) yield st in
+    let v=TplVal { path=template.path, kinds=template.props, types=template.types, scopes=locals.scopes } in
+    let body=tpl_markup(body) in
     let parsed=loop (st=TplHp { pos=0, mode=0, elem=tpl_empty(), raw=tpl_no_words(), stop=false, err=tpl_empty() })
       while !st.stop && st.pos<len(body) next (tpl_hp_step(body,v,st)) yield st in
     if len(parsed.err)>0 then Err::<bool,Arr u8 _>(parsed.err) else Ok::<bool,Arr u8 _>(true)

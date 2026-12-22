@@ -84,6 +84,19 @@ test("dev watcher: Tailwind template, imported CSS and JS edits, failed and repa
       expect((await pageCss())[2].equals(stable)).toBe(true);
       writeFileSync(css, '@import "tailwindcss" source(none);\n@import "./detail.css";\n@source "../app";\n@source "../client";\n@source inline("underline");\n');
       await waitFor(async () => (await pageCss())[2].includes(".underline{"));
+
+      // A stylesheet edit after a build that failed must not hide the failure:
+      // the server still runs the older program.
+      const status = async () => (await get("/_neokit/dev")).json();
+      const page = join(app, "app/page.neo"), source = readFileSync(page, "utf8");
+      writeFileSync(page, source.replace('title="Live Tailwind"', "title=missing_name"));
+      await waitFor(async () => String((await status()).error).includes("missing_name"));
+      const failures = log().split("missing_name").length;
+      writeFileSync(imported, ".import-test { color: #112345; }");
+      await waitFor(async () => log().split("missing_name").length > failures);
+      expect((await status()).error).toContain("missing_name");
+      writeFileSync(page, source.replace("Live Tailwind", "Repaired page"));
+      await waitFor(async () => (await get()).text.includes("Repaired page") && (await pageCss())[2].includes("#112345") && (await status()).error === null);
     } finally {
       // SIGINT to neokit dev itself, not its group; killed after 10 s.
       await dev.stop({ signal: "SIGINT", group: false, grace: 10000 });

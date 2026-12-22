@@ -54,6 +54,17 @@ test('viewport growth refreshes the mounted window',async()=>{
   expect(f.body.querySelectorAll('input').length).toBe(23);
   f.list.dispose();f.window.happyDOM.abort();
 });
+test('rows added above keep the position when the browser limits scrolling to the drawn height',()=>{
+  const f=fixture();let top=0;
+  const height=()=>[...f.body.children].reduce((sum,node)=>sum+parseFloat(node.style.height),0);
+  Object.defineProperty(f.viewport,'scrollTop',{configurable:true,get:()=>top,set:value=>{top=Math.max(0,Math.min(value,height()-500));}});
+  const rows=f.models.slice(0,20);f.list.update(rows);f.list.scrollToIndex(19);
+  expect(top).toBe(500);
+  const before=Array.from({length:30},(_,i)=>({id:`new${i}`,note:''}));
+  f.list.update([...before,...rows]);
+  expect(top).toBe(500+30*50);expect(f.body.querySelector('[data-id="11"]')).not.toBeNull();
+  f.list.dispose();f.window.happyDOM.abort();
+});
 test('inert page data round trips escaped markup without creating executable nodes',()=>{
   const window=testWindow(),document=window.document;
   const value={note:'</template><script>alert(1)</script> & " café',count:10000};

@@ -29,6 +29,13 @@ export function message(form, kind, fallback) {
   return value === undefined ? fallback : value;
 }
 
+// Where a form goes: its submit button can override the address and method.
+// Attributes, because a field named "action" hides form.action.
+export function formTarget(form, submitter, base) {
+  const value = name => submitter?.getAttribute?.("form" + name) || form.getAttribute(name);
+  return { action: new URL(value("action") || "", base).href, method: (value("method") || "get").toLowerCase() };
+}
+
 function withoutHash(url) {
   const copy = new URL(url);
   copy.hash = "";
@@ -40,6 +47,7 @@ export function start({ widgets = {} } = {}) {
   const forms = new WeakMap();
   let navigation;
   let stopped = false;
+  let shown = withoutHash(location.href);
   const entry = document.documentElement.dataset.webEntry || document.querySelector('script[type="module"][src]')?.src;
   const nodes = (root, selector) => [
     ...(root instanceof Element && root.matches(selector) ? [root] : []),
@@ -112,7 +120,8 @@ export function start({ widgets = {} } = {}) {
   }
 
   function scrollToHash(url) {
-    const id = decodeURIComponent(url.hash.slice(1));
+    let id = url.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch {}
     const target = id && (document.getElementById(id) || document.getElementsByName(id)[0]);
     if (target) { target.scrollIntoView(); return true; }
     return false;
@@ -186,16 +195,19 @@ export function start({ widgets = {} } = {}) {
         window.history.replaceState({...window.history.state,webScroll:[scrollX,scrollY]},'',location.href);
         window.history.pushState({}, "", url);
       }
+      shown = withoutHash(url);
       markNavigation();
       await mount(current);
+      if (controller.signal.aborted) return;
       current.focus({ preventScroll: true });
-      if (!(history && url.hash && scrollToHash(url))) {
-        const scroll=history?[0,0]:window.history.state?.webScroll||[0,0];
-        window.scrollTo(...scroll);
-      }
+      const saved=history?undefined:window.history.state?.webScroll;
+      if (saved || !url.hash || !scrollToHash(url)) window.scrollTo(...(saved||[0,0]));
       document.dispatchEvent(new CustomEvent("web:navigated", { detail: { url: String(url) } }));
     } catch (error) {
-      if (error.name !== "AbortError") location.assign(url);
+      // Going back or forward, the address is this page's already, and assigning
+      // an address with a #fragment would only scroll: load the page again.
+      if (error.name === "AbortError") return;
+      if (history) location.assign(url); else location.reload();
     } finally {
       if (navigation === controller) delete document.documentElement.dataset.webNavigating;
     }
@@ -214,8 +226,10 @@ export function start({ widgets = {} } = {}) {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.matches("[data-web-form]")) return;
     const selector = form.dataset.webTarget || "";
-    if (form.method.toLowerCase()!=='get') {
-      if (form.method.toLowerCase()!=='post' || !navigationURL(form.action,location.href)) return;
+    let sent;
+    try { sent = formTarget(form, event.submitter, location.href); } catch { return; }
+    if (sent.method!=='get') {
+      if (sent.method!=='post' || !navigationURL(sent.action,location.href)) return;
       event.preventDefault();
       if (forms.has(form)) return;
       const controller=new AbortController();forms.set(form,controller);form.setAttribute('aria-busy','true');
@@ -225,7 +239,7 @@ export function start({ widgets = {} } = {}) {
       try {
         const entries=new FormData(form,event.submitter);
         const files=[...entries.values()].some(value=>typeof value!=='string');
-        const response=await fetch(form.action,{method:'POST',body:files?entries:new URLSearchParams(entries),credentials:'same-origin',signal:controller.signal});
+        const response=await fetch(sent.action,{method:'POST',body:files?entries:new URLSearchParams(entries),credentials:'same-origin',signal:controller.signal});
         if(!response.ok){
           // Short plain-text errors are written for people; anything else is not shown.
           const plain=response.headers.get('content-type')?.startsWith('text/plain');
@@ -243,7 +257,7 @@ export function start({ widgets = {} } = {}) {
     const target = document.querySelector(selector);
     if (!target) return;
     let url;
-    try { url = formURL(form.action, new FormData(form, event.submitter).entries(), location.href); }
+    try { url = formURL(sent.action, new FormData(form, event.submitter).entries(), location.href); }
     catch { return; }
     event.preventDefault();
     forms.get(form)?.abort();
@@ -300,7 +314,8 @@ export function start({ widgets = {} } = {}) {
   const invalidate=()=>prefetched.clear();
   document.addEventListener('pointerover',onHover);
   document.addEventListener('web:mutation',invalidate);
-  const onPop = () => navigate(new URL(location.href), false);
+  // A link to #part of this page also moves through the history; the browser scrolls.
+  const onPop = () => { if (withoutHash(location.href) !== shown) navigate(new URL(location.href), false); else navigation?.abort(); };
   document.addEventListener("click", onClick);
   document.addEventListener("submit", onSubmit);
   window.addEventListener("popstate", onPop);

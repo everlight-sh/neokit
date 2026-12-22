@@ -973,26 +973,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 18.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<script src=\"/x.js\">{{ value }}"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<script src=\"/x.js\">",html_escape(p_value))
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<script src=\\\"/x.js\\\">\",html_escape(p_value))"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 18.view: unterminated HTML tag, comment or element
 === body 19
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -1094,26 +1075,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 23.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<style>{{ value }}"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<style>",html_escape(p_value))
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<style>\",html_escape(p_value))"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 23.view: unterminated HTML tag, comment or element
 === body 24
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2218,26 +2180,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 93.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<div title=\"{{ value }}>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<div title=\"",html_escape(p_value),">")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<div title=\\\"\",html_escape(p_value),\">\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 93.view: unterminated HTML tag, comment or element
 === body 94
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2423,26 +2366,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 101.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<p>&#{{ value }};</p><script>x</script>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<p>&#",html_escape(p_value),";</p><script>x</script>")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<p>&#\",html_escape(p_value),\";</p><script>x</script>\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 101.view: use external JavaScript modules, not inline scripts
 === body 102
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2451,26 +2375,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 102.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<p>&#{{ value }}</p><script>x</script>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<p>&#",html_escape(p_value),"</p><script>x</script>")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<p>&#\",html_escape(p_value),\"</p><script>x</script>\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 102.view: use external JavaScript modules, not inline scripts
 === body 103
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2479,26 +2384,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 103.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<p>&#x;</p><script>x</script>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = "<p>&#x;</p><script>x</script>"
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "\"<p>&#x;</p><script>x</script>\""
-deps Card
-deps Badge
-deps Test
+error synthetic/body 103.view: use external JavaScript modules, not inline scripts
 === body 104
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2507,26 +2393,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 104.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<p>&#1a;</p><script>x</script>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = "<p>&#1a;</p><script>x</script>"
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "\"<p>&#1a;</p><script>x</script>\""
-deps Card
-deps Badge
-deps Test
+error synthetic/body 104.view: use external JavaScript modules, not inline scripts
 === body 105
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2645,26 +2512,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 113.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<!doctype html"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = "<!doctype html"
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "\"<!doctype html\""
-deps Card
-deps Badge
-deps Test
+error synthetic/body 113.view: unterminated HTML tag, comment or element
 === body 114
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -2942,26 +2790,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 127.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<!-- unterminated \"{{ value }}\""
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<!-- unterminated \"",html_escape(p_value),"\"")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<!-- unterminated \\\"\",html_escape(p_value),\"\\\"\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 127.view: unterminated HTML tag, comment or element
 === body 128
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -3035,26 +2864,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 131.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<p>{{ value }}<"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<p>",html_escape(p_value),"<")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<p>\",html_escape(p_value),\"<\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 131.view: unterminated HTML tag, comment or element
 === body 132
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -3119,26 +2929,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 134.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<title>&#{{ value }};</title><script>x</script>"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<title>&#",html_escape(p_value),";</title><script>x</script>")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<title>&#\",html_escape(p_value),\";</title><script>x</script>\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 134.view: use external JavaScript modules, not inline scripts
 === body 135
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -3221,26 +3012,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 139.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<style>\"{{ value }}\"</style"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<style>\"",html_escape(p_value),"\"</style")
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<style>\\\"\",html_escape(p_value),\"\\\"</style\")"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 139.view: unterminated HTML tag, comment or element
 === body 140
 parse 0 Card synthetic/components/Card.view
 props title:text content:html
@@ -3351,26 +3123,7 @@ parse 1 Badge synthetic/components/Badge.view
 props label:text
 body "<b>{{ label }}</b>"
 parse 2 Test synthetic/body 145.view
-props value:text link:url rich:html flag:bool count:int items:text[] people:Person[]
-type Person name:text home:url bio:html
-body "<noembed>{{ value }}"
-compile_all
-code
-fn text_Card(p_title: Arr u8 _,p_content: WebHtml) -> Arr u8 _ = concat("<div>",html_escape(p_title),p_content.bytes,"</div>")
-fn view_Card(p_title: Arr u8 _,p_content: WebHtml) -> WebHtml = web_html(text_Card(p_title,p_content))
-
-fn text_Badge(p_label: Arr u8 _) -> Arr u8 _ = concat("<b>",html_escape(p_label),"</b>")
-fn view_Badge(p_label: Arr u8 _) -> WebHtml = web_html(text_Badge(p_label))
-
-fn text_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> Arr u8 _ = concat("<noembed>",html_escape(p_value))
-fn view_Test(p_value: Arr u8 _,p_link: WebURL,p_rich: WebHtml,p_flag: bool,p_count: i64,p_items: Arr Arr u8 _ _,p_people: Arr Person _) -> WebHtml = web_html(text_Test(p_value,p_link,p_rich,p_flag,p_count,p_items,p_people))
-end code
-expression Card "concat(\"<div>\",html_escape(p_title),p_content.bytes,\"</div>\")"
-expression Badge "concat(\"<b>\",html_escape(p_label),\"</b>\")"
-expression Test "concat(\"<noembed>\",html_escape(p_value))"
-deps Card
-deps Badge
-deps Test
+error synthetic/body 145.view: unterminated HTML tag, comment or element
 === body 146
 parse 0 Card synthetic/components/Card.view
 props title:text content:html

@@ -113,23 +113,30 @@ test("features", async () => {
     const personal = await request(port, "/cached", { headers: { Cookie: "session=anything" } });
     expect([personal.has("X-NeoKit-Cache"), personal.last("Cache-Control")]).toEqual([false, "no-store"]);
     expect((await request(port, "/invalidate", { method: "POST" })).status).toBe(200);
-    const refreshed = await request(port, "/cached");
+    const part = { headers: { "X-Web-Fragment": "1" } };
+    const refreshed = await request(port, "/cached"), fragment = await request(port, "/cached", part);
+    expect(fragment.last("X-NeoKit-Cache")).toBe("MISS");
+    expect(fragment.text).not.toContain("<html");
     expect(refreshed.last("X-NeoKit-Cache")).toBe("MISS");
     await sleep(1050);
     const stale = await request(port, "/cached");
     expect(stale.last("X-NeoKit-Cache")).toBe("STALE");
     expect(stale.body.equals(refreshed.body)).toBe(true);
+    expect((await request(port, "/cached", part)).last("X-NeoKit-Cache")).toBe("STALE");
 
     const worker = new Supervised(join(OUT, "revalidate"), [], {
       env: { ...process.env, NEO_THREADS: "1", NEOKIT_CACHE_DIR: cache, NEOKIT_REVALIDATE_TOKEN: TOKEN, NEOKIT_REVALIDATE_PORT: String(port) },
     });
     try {
       const until = performance.now() + 10000;
-      let revalidated = false;
+      let revalidated = false, document = false, partial = false;
       while (performance.now() < until) {
         check(worker.running, "revalidate exited:\n" + worker.output);
         const updated = await request(port, "/cached");
-        if (!updated.body.equals(refreshed.body) && updated.last("X-NeoKit-Cache") === "HIT") { revalidated = true; break; }
+        document ||= !updated.body.equals(refreshed.body) && updated.last("X-NeoKit-Cache") === "HIT";
+        const piece = await request(port, "/cached", part);
+        partial ||= !piece.body.equals(fragment.body) && piece.last("X-NeoKit-Cache") === "HIT" && !piece.text.includes("<html");
+        if (document && partial) { revalidated = true; break; }
         await sleep(50);
       }
       check(revalidated, "Native background revalidation did not refresh the page");

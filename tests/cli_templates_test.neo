@@ -201,3 +201,22 @@ fn test_components_resolve_like_a_dict() -> bool
   = let components=push(tt_one("Badge","@props(label:text)\nold"),tt_parse("Badge","@props(count:int)\nnew")) in
     tt_same(tt_with("@props(n:int)\n{% include Badge count=n %}",components),
       "fn text_Test(p_n: i64) -> Arr u8 _ = view_Badge(p_n).bytes\nfn view_Test(p_n: i64) -> WebHtml = web_html(text_Test(p_n))\n")
+
+fn tt_open_error(borrow body:Arr u8 _) -> bool = tt_error(concat("@props(value:text)\n",body),"unterminated HTML tag, comment or element")
+fn tt_ok(borrow source:Arr u8 _) -> bool = bytes_match_at(tt_compile(source),0,"fn ")
+fn test_loop_names_keep_their_own_kind() -> bool
+  = let links="{% for item in links %}<a href=\"{{ item }}\">x</a>{% endfor %}" in
+    let records="@props(posts:Post[], links:Link[])\n@type Post(at:text)\n@type Link(at:url)\n" in
+    tt_error("@props(names:text[], count:int, more:html[])\n{% for item in names %}<a href=\"{{ item }}\">x</a>{% endfor %}{% for item in more %}{{ item }}{% endfor %}","dynamic href requires one url prop")
+    && tt_error(concat(records,"{% for item in posts %}<a href=\"{{ item.at }}\">x</a>{% endfor %}{% for item in links %}<a href=\"{{ item.at }}\">x</a>{% endfor %}"),"dynamic href requires one url prop")
+    && tt_ok(concat(records,"{% for item in links %}<a href=\"{{ item.at }}\">x</a>{% endfor %}{% for item in posts %}<p title=\"{{ item.at }}\">x</p>{% endfor %}"))
+    && tt_error(concat(records,"{% for a in links %}{% for b in posts %}{{ b.at }}{% endfor %}<a href=\"{{ a.at }}\">x</a>{% endfor %}{% for b in links %}{{ b.at }}{% endfor %}{% for a in posts %}<img src=\"{{ a.at }}\">{% endfor %}"),"dynamic src requires one url prop")
+fn test_checks_read_the_whole_template() -> bool
+  = tt_value_error("Terms &# apply; <a href=\"javascript:alert(1)\">x</a>","executable URLs are not supported")
+    && tt_value_error("&#;<a href=\"{{ value }}\">x</a>","dynamic href requires one url prop")
+    && tt_value_error("a & b &amp <script>x</script>","use external JavaScript modules, not inline scripts")
+    && tt_error("@props(value:text, n:int)\n{% if n < 3 %}<a href=\"{{ value }}\">x</a>{% endif %}","dynamic href requires one url prop")
+    && tt_error("@props(value:text)\n{% if value == \"<!--\" %}<div onclick=\"x()\">x</div>{% endif %}","executable HTML attributes are not supported")
+    && tt_ok("@props(value:text, n:int)\n{% if n < 3 %}<p title=\"{{ value }}\">{{ value }} &</p>{% endif %} 1 < 2 &lt")
+fn test_unterminated_markup_rejected() -> bool
+  = tt_open_error("<p>x</p><a href=\"/x") && tt_open_error("<p>x</p><!-- note") && tt_open_error("<textarea>{{ value }}") && tt_open_error("<p>x</p></p")

@@ -537,10 +537,11 @@ private effect(fs) fn cmd_client_entry(borrow out:Arr u8 _) -> Result<Json,Arr u
 ; NEOKIT_DEV_STATUS and (unless set) NEO_THREADS=1.
 type CmdDev = { root:Arr u8 _, app:Arr u8 _, out:Arr u8 _, port:i64, profile:Arr u8 _, environment:Arr Arr u8 _ _ }
 ; dev's state from one server lifetime to the next: the last fingerprint,
+; whether the last full build failed (then any change must build again),
 ; whether the server's exit was reported, restart (a rebuilt server is due;
 ; pending is the status to write once it started, null for none), and done
 ; with code, or with error for a failure.
-type CmdDevState = { previous:Arr Arr u8 _ _, first:bool, reported:bool, restart:bool, pending:Json, done:bool, code:i64, error:Arr u8 _ }
+type CmdDevState = { previous:Arr Arr u8 _ _, owed:bool, first:bool, reported:bool, restart:bool, pending:Json, done:bool, code:i64, error:Arr u8 _ }
 private effect(fs,process) fn cmd_dev_failed(borrow dev:CmdDev, move t:CmdDevState, borrow message:Arr u8 _) -> CmdDevState
   = match cmd_write_status(dev.out,cmd_status_json(0,json_value_string(host_decode_replace(message)).value,text_empty(),json_value_null())) {
       Err(failure) => t with { done=true, error=failure },
@@ -571,7 +572,7 @@ private effect(fs,env,process,time) fn cmd_dev_tick(borrow dev:CmdDev, server:Pr
     if cmd_same_words(current,t.previous) then t with { reported=t.reported || report } else
     let kind=cmd_change_kind(dev.root,dev.app,cmd_changed(current,t.previous)) in
     let now=process_status(server) in
-    let refresh=!text_equal(kind,"reload") && now.ok && now.running in
+    let refresh=!t.owed && !text_equal(kind,"reload") && now.ok && now.running in
     let rebuilt=cmd_dev_rebuild(dev,refresh) in
     let moved=t with { previous=current, reported=t.reported || report } in
     match rebuilt {
@@ -579,11 +580,10 @@ private effect(fs,env,process,time) fn cmd_dev_tick(borrow dev:CmdDev, server:Pr
         ; A terminal's ^C reaches the build tools too: then the signal, not
         ; the build it cut short, ends neokit.
         let late=host_signal_taken(monitor) in
-        if late!=0 then moved with { done=true, code=cmd_interrupted(late) } else cmd_dev_failed(dev,moved,message),
+        if late!=0 then moved with { done=true, code=cmd_interrupted(late) } else cmd_dev_failed(dev,moved with { owed=!refresh },message),
       Ok(path) => cmd_dev_built(dev,moved,if refresh then kind else "reload")
     }
-; One server lifetime: start it (the first time also print the address and
-; take the first fingerprint), write the status a reload left pending, then
+; One server lifetime: start it (the first time also print the address), write the status a reload left pending, then
 ; watch with a monitor open until a reload or the end; the server is
 ; stopped either way.
 private effect(fs,env,process,time) fn cmd_dev_epoch(borrow dev:CmdDev, move s:CmdDevState) -> CmdDevState
@@ -591,13 +591,12 @@ private effect(fs,env,process,time) fn cmd_dev_epoch(borrow dev:CmdDev, move s:C
     let started=process_status(server) in
     if !started.ok then s with { done=true, error=host_errno_text(started.error.code) } else
     let shown=if s.first then cmd_say(concat("Native Neo SSR: http://127.0.0.1:",text_int(dev.port))) else int_ok(0) in
-    let previous=if s.first then cmd_fingerprint(dev.root,dev.app) else s.previous in
     let watching=if s.first then cmd_say("Watching sources; successful builds refresh connected development browsers.") else int_ok(0) in
     let wrote=if json_is_null(s.pending) then cmd_done(0)
       else cmd_write_status(dev.out,json_object_set(s.pending,"revision",json_value_int(cmd_revision())).value) in
     let begun=match wrote {
-      Ok(count) => s with { previous=previous, first=false, reported=false, restart=false, pending=json_value_null() },
-      Err(message) => s with { previous=previous, first=false, done=true, error=message } } in
+      Ok(count) => s with { owed=false, first=false, reported=false, restart=false, pending=json_value_null() },
+      Err(message) => s with { first=false, done=true, error=message } } in
     using monitor=shutdown_signal() in
     let ended=loop (t=begun) while !t.done && !t.restart next (cmd_dev_tick(dev,server,monitor,t)) yield t in
     let halted=cmd_halt(server,2000) in
@@ -606,11 +605,11 @@ private effect(fs,env,process,time) fn cmd_dev_epoch(borrow dev:CmdDev, move s:C
     let signal=host_signal_taken(monitor) in
     if signal!=0 && !ended.done then ended with { done=true, code=cmd_interrupted(signal) } else ended
 ; develop(app, out, port, profile).
-private effect(fs,env,process,time) fn cmd_dev(borrow root:Arr u8 _, borrow app:Arr u8 _, borrow out:Arr u8 _, port:i64, borrow profile:Arr u8 _) -> Result<i64,Arr u8 _>
+private effect(fs,env,process,time) fn cmd_dev(borrow root:Arr u8 _, borrow app:Arr u8 _, borrow out:Arr u8 _, port:i64, borrow profile:Arr u8 _, borrow sources:Arr Arr u8 _ _) -> Result<i64,Arr u8 _>
   = let environment=host_env_setdefault(host_env_set(env_list(),"NEOKIT_DEV_STATUS",host_join(out,"dev-status.json")),"NEO_THREADS","1") in
     let dev=CmdDev { root=root, app=app, out=out, port=port, profile=profile, environment=environment } in
     let initial=cmd_write_status(out,cmd_status_json(cmd_revision(),json_value_null(),text_empty(),json_value_null()))? in
-    let start=CmdDevState { previous=text_words(), first=true, reported=false, restart=false, pending=json_value_null(), done=false, code=0, error=text_empty() } in
+    let start=CmdDevState { previous=sources, owed=false, first=true, reported=false, restart=false, pending=json_value_null(), done=false, code=0, error=text_empty() } in
     let ended=loop (s=start) while !s.done next (cmd_dev_epoch(dev,s)) yield s in
     if len(ended.error)>0 then cmd_error(ended.error) else cmd_done(ended.code)
 
@@ -626,6 +625,8 @@ private effect(fs,env,process,time) fn cmd_app_build(borrow root:Arr u8 _, borro
 private effect(fs,env,process,time) fn cmd_app(borrow root:Arr u8 _, borrow a:CmdArgs) -> Result<i64,Arr u8 _>
   = let app=host_resolve(a.app)? in
     let out=host_resolve(a.out)? in
+    ; Taken before the build, so that an edit made during it is built too.
+    let sources=if text_equal(a.command,"dev") then cmd_fingerprint(root,app) else text_words() in
     let built=cmd_app_build(root,app,out,a)? in
     if text_equal(a.command,"build") then
       (let routes=json_array_len(json_get(built.manifest,"routes").value) in
@@ -635,7 +636,7 @@ private effect(fs,env,process,time) fn cmd_app(borrow root:Arr u8 _, borrow a:Cm
     else if text_equal(a.command,"export") then cmd_export(root,app,built,a)
     else if a.port<=0 || a.port>=65536 then cmd_error("Port must be 1..65535")
     else if text_equal(a.command,"serve") then cmd_serve(built.out,a.port)
-    else cmd_dev(root,app,built.out,a.port,a.profile)
+    else cmd_dev(root,app,built.out,a.port,a.profile,sources)
 
 ; ---------------------------------------------------------------- main
 

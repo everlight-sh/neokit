@@ -56,3 +56,27 @@ test('navigation preserves a shared layout, widget state, cleanup and prefetch',
     expect(subscriptions.every(source=>source.closed)).toBe(true);expect(errors.length).toBe(2);
   }finally{dispose();console.error=originalConsoleError;clearState('runtime-test:');await window.happyDOM.abort();restore();}
 });
+
+test('history moves within one page leave it alone, and a failed one reloads',async()=>{
+  const window=new Window({url:'https://app.test/one',settings:{disableJavaScriptFileLoading:true,disableCSSFileLoading:true}});
+  for(const key of ['Error','SyntaxError','TypeError','RangeError'])if(!window[key])window[key]=globalThis[key];
+  const names=['window','document','Element','HTMLFormElement','DOMParser','FormData','CustomEvent','location','CSS','scrollX','scrollY','fetch'];
+  const previous=new Map(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  for(const name of names)if(name!=='fetch')Object.defineProperty(globalThis,name,{configurable:true,writable:true,value:name==='window'?window:name==='scrollX'||name==='scrollY'?0:window[name]});
+  const calls=[];let reloads=0;const assigned=[];
+  const go=href=>{globalThis.location={href,pathname:new URL(href).pathname,assign:url=>assigned.push(String(url)),reload:()=>{reloads++;}};window.dispatchEvent(new window.Event('popstate'));};
+  window.document.write('<!doctype html><html><head><title>One</title></head><body><main id="web-page"><h1 id="part">One</h1></main></body></html>');
+  globalThis.fetch=async url=>{calls.push(String(url));throw new TypeError('offline');};
+  const dispose=start();
+  try{
+    go('https://app.test/one#part');go('https://app.test/one');go('https://app.test/one#%');
+    await new Promise(resolve=>setTimeout(resolve,10));
+    expect(calls).toEqual([]);expect(reloads).toBe(0);
+    go('https://app.test/two#part');
+    await until(()=>reloads===1);
+    expect(calls).toEqual(['https://app.test/two#part']);expect(assigned).toEqual([]);
+  }finally{
+    dispose();await window.happyDOM.abort();
+    for(const [name,descriptor] of previous){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
+  }
+});
