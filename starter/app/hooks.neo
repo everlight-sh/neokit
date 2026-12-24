@@ -1,11 +1,13 @@
 import "store.neo"
-import "std:http_workers"
 
-; Runs once, before the server answers its first request. One worker process
-; owns the database, and each request takes well under a millisecond of it.
+; Runs once, before the server answers its first request. The server has a
+; worker process for each CPU core, and db_share lets them use one database.
+; Without it one process would have the database: then start one worker, with
+; http_workers(1) from std:http_workers.
 effect fn app_start() -> IntResult
-  = let one=http_workers(1) in
-    let folder=fs_mkdir(app_folder()) in
-    if fs_read(app_file("session.key")).ok then int_ok(0) else
+  = let folder=fs_mkdir(app_folder()) in
+    let key=app_key_made() in if !key.ok then key else db_share(app_db())
+effect fn app_key_made() -> IntResult
+  = if fs_read(app_file("session.key")).ok then int_ok(0) else
     let random=random_bytes(32) in if !random.ok then int_error(random.error.code,random.error.message,0) else
     fs_atomic_replace_mode(app_file("session.key"),base64url_encode(random.value),384)
