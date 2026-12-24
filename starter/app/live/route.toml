@@ -1,0 +1,3 @@
+handler = "notes_live"
+methods = ["GET"]
+realtime = true

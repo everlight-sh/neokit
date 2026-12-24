@@ -86,6 +86,7 @@ import "args.neo"
 import "build.neo"
 import "release.neo"
 import "scaffold.neo"
+import "starter.neo"
 import "preview.neo"
 
 ; ---------------------------------------------------------------- results
@@ -132,8 +133,15 @@ fn cmd_json_without(borrow object:Json, borrow key:Arr u8 _) -> Json
 
 ; ---------------------------------------------------------------- init, release, prepare
 
+; Started by `neo` as its web extension, not by the neokit launcher.
+private effect(env) fn cmd_extension() -> bool = env_get("NEO_EXTENSION_ROOT").present
+private effect(env) fn cmd_program() -> Arr u8 _ = if cmd_extension() then "neo web" else "neokit"
+
 private effect(fs,env,process,time) fn cmd_init(borrow root:Arr u8 _, borrow a:CmdArgs) -> Result<i64,Arr u8 _>
   = let environment=gen_compiler_env(root)? in
+    if cmd_extension() then
+      (let target=str_init(a.path,root,environment,gen_compiler_command(environment))? in let cwd=host_cwd()? in
+       let printed=cmd_say(str_created(target,cwd)) in cmd_done(0)) else
     let target=scf_init(a.path,root,environment,gen_compiler_command(environment),a.standalone,rel_neo_version())? in
     let printed=cmd_say(scf_created(target,a.standalone)) in cmd_done(0)
 
@@ -152,14 +160,14 @@ private effect(fs,env,process,time) fn cmd_revalidate(borrow root:Arr u8 _, borr
     let built=gen_build(root,app,out,"server","release")? in
     let binary=cmd_json_text(built.manifest,"revalidator_binary") in
     if len(binary)==0 then cmd_error("Application has no stale_ttl routes") else
-    let token=env_get("NEOKIT_REVALIDATE_TOKEN") in
-    if text_char_count(if token.present then token.value else text_empty())<32 then cmd_error("Set NEOKIT_REVALIDATE_TOKEN to a random secret of at least 32 bytes")
+    let token=host_setting("REVALIDATE_TOKEN") in
+    if text_char_count(if token.present then token.value else text_empty())<32 then cmd_error("Set NEO_WEB_REVALIDATE_TOKEN to a random secret of at least 32 bytes")
     else cmd_final_step(text_one(binary),env_list(),text_empty())
 
 private effect(fs,env,process,time) fn cmd_migrate(borrow root:Arr u8 _, borrow a:CmdArgs) -> Result<i64,Arr u8 _>
   = let binary=gen_build_migration(root,a.app,a.out)? in
     if a.build_only then cmd_done(0) else
-    let directory=env_get("NEOKIT_DATA_DIR") in
+    let directory=host_setting("DATA_DIR") in
     let made=if directory.present && len(directory.value)>0 then host_mkdir(directory.value,true,true) else cmd_done(0) in
     let ready=made? in
     cmd_final_step(text_one(binary),env_list(),text_empty())
@@ -174,22 +182,24 @@ private fn cmd_doctor_command(borrow neo:Arr Arr u8 _ _, i:i64) -> Arr Arr u8 _ 
 private effect(fs,env,process,time) fn cmd_doctor(borrow root:Arr u8 _) -> Result<i64,Arr u8 _>
   = let environment=gen_compiler_env(root)? in
     let neo=gen_compiler_command(environment) in
+    let optional=cmd_extension() && len(host_which("bun"))==0 in
     let failed=loop (err=text_empty(), i=0) while len(err)==0 && i<3
-      next (let command=cmd_doctor_command(neo,i) in
+      next (if i==1 && optional then let said=cmd_say("Bun is not installed; only browser code of your own and Tailwind need it") in text_empty() else
+            let command=cmd_doctor_command(neo,i) in
             let run=host_run_with(command,environment,text_empty(),text_empty()) in
             if !run.ok then run.error
             else if run.code!=0 then host_process_error(command,run)
             else (let lines=text_splitlines(text_universal_newlines(run.output)) in
                   if len(lines)==0 then "list index out of range" else let printed=cmd_say(text_word(lines,0)) in text_empty()),
             i+1) yield err in
-    if len(failed)>0 then cmd_error(failed) else let printed=cmd_say("NeoKit toolchain OK") in cmd_done(0)
+    if len(failed)>0 then cmd_error(failed) else let printed=cmd_say(if cmd_extension() then "Ready" else "NeoKit toolchain OK") in cmd_done(0)
 
 ; ---------------------------------------------------------------- test
 
 ; The places neokit looks for initdb and pg_ctl (as tests/tools/postgres.ts
 ; does): NEOKIT_PG_BIN, else PATH and the versioned PostgreSQL directories.
 private effect(fs,env) fn cmd_postgres_found() -> bool
-  = let configured=env_get("NEOKIT_PG_BIN") in
+  = let configured=host_setting("PG_BIN") in
     let search=env_get("PATH") in
     let places=if configured.present && len(configured.value)>0 then text_one(configured.value)
       else text_concat_words(text_concat_words(text_split_byte(if search.present then search.value else text_empty(),58),
@@ -566,7 +576,7 @@ private effect(fs,env,process,time) fn cmd_dev_tick(borrow dev:CmdDev, server:Pr
     if signal!=0 then t with { done=true, code=cmd_interrupted(signal) } else
     let status=process_status(server) in
     let report=!(status.ok && status.running) && !t.reported in
-    let shown=if report then print_error(concat("neokit: the development server exited with status ",text_int(cmd_returncode(status)),
+    let shown=if report then print_error(concat(cmd_program(),": the development server exited with status ",text_int(cmd_returncode(status)),
       "; fix the problem and save a file to restart it.\n")) else int_ok(0) in
     let current=cmd_fingerprint(dev.root,dev.app) in
     if cmd_same_words(current,t.previous) then t with { reported=t.reported || report } else
@@ -620,7 +630,7 @@ private effect(fs,env,process,time) fn cmd_dev(borrow root:Arr u8 _, borrow app:
 private effect(fs,env,process,time) fn cmd_app_build(borrow root:Arr u8 _, borrow app:Arr u8 _, borrow out:Arr u8 _, borrow a:CmdArgs) -> Result<GenBuilt,Arr u8 _>
   = if text_equal(a.command,"serve") && a.no_build then
       (if host_is_file(host_join(out,"server")) then Ok::<GenBuilt,Arr u8 _>(GenBuilt { out=out, manifest=json_value_null() })
-       else Err::<GenBuilt,Arr u8 _>("Run ./neokit build first"))
+       else Err::<GenBuilt,Arr u8 _>(if cmd_extension() then "Run neo build first" else "Run ./neokit build first"))
     else gen_build(root,app,out,if text_equal(a.command,"export") then "static" else "server",a.profile)
 private effect(fs,env,process,time) fn cmd_app(borrow root:Arr u8 _, borrow a:CmdArgs) -> Result<i64,Arr u8 _>
   = let app=host_resolve(a.app)? in
@@ -653,15 +663,15 @@ private effect(fs,env,net,process,time) fn cmd_command(borrow root:Arr u8 _, bor
     else cmd_app(root,a)
 
 effect fn main() -> unit
-  = let configured=env_get("NEOKIT_ROOT") in
+  = let configured=env_get(if cmd_extension() then "NEO_EXTENSION_ROOT" else "NEOKIT_ROOT") in
     if !configured.present || len(configured.value)==0 then
       (let shown=print_error("neokit: NEOKIT_ROOT is not set; run neokit through its launcher, the neokit script in the NeoKit directory, which sets it\n") in
        process_exit(1))
     else
     let root=host_normalize(configured.value) in
-    let parsed=cmd_parse(text_skip_words(cli_args(),1),root,env_list()) in
+    let parsed=cmd_parse(cmd_program(),text_skip_words(cli_args(),1),root,env_list()) in
     if !parsed.ok then (let out=print_out(parsed.stdout) in let err=print_error(parsed.stderr) in process_exit(parsed.exit))
     else match cmd_command(root,parsed.args) {
       Ok(code) => if code!=0 then process_exit(code) else noop(),
-      Err(message) => let shown=print_error(concat("neokit: ",message,"\n")) in process_exit(1)
+      Err(message) => let shown=print_error(concat(cmd_program(),": ",message,"\n")) in process_exit(1)
     }

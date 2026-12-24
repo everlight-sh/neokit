@@ -54,7 +54,44 @@ export function start({ widgets = {} } = {}) {
     ...root.querySelectorAll(selector),
   ];
 
+  // data-web-live="/feed" keeps an element current: at each "change" event of
+  // that feed the page is fetched again and the element takes the content of
+  // the element with its id. Pages share one connection per feed.
+  const feeds = new Map();
+  let refreshing = null, again = false;
+  function follow() {
+    const urls = new Set(stopped ? [] : nodes(document, "[data-web-live]").map(element => element.dataset.webLive));
+    for (const [url, feed] of feeds) if (!urls.has(url)) { feed.close(); feeds.delete(url); }
+    for (const url of urls) if (!feeds.has(url)) feeds.set(url, subscribe(url, { events: { change: { validate: () => true, receive: refresh } }, onReset: refresh }));
+  }
+  async function refresh() {
+    again = true;
+    if (refreshing) return;
+    const controller = refreshing = new AbortController();
+    try {
+      while (again && !stopped) {
+        again = false;
+        const at = withoutHash(location.href);
+        const response = await fetch(at, { signal: controller.signal, headers: { Accept: "text/html" } });
+        if (!response.ok || response.redirected || !response.headers.get("content-type")?.includes("text/html")) return;
+        const page = new DOMParser().parseFromString(await response.text(), "text/html");
+        if (withoutHash(location.href) !== at) { again = true; continue; }
+        for (const element of nodes(document, "[data-web-live]")) {
+          const next = element.id && page.getElementById(element.id);
+          if (!next || next.innerHTML === element.innerHTML) continue;
+          unmount(element);
+          element.replaceChildren(...next.childNodes);
+          await mount(element);
+        }
+      }
+    } catch (error) {
+      // The next event tries again.
+      if (error.name !== "AbortError") console.error("Live update failed", error);
+    } finally { refreshing = null; }
+  }
+
   async function mount(root) {
+    follow();
     await Promise.all(nodes(root, "[data-web-widget]").map(async (element) => {
       if (mounted.has(element)) return;
       const load = widgets[element.dataset.webWidget];
@@ -325,6 +362,7 @@ export function start({ widgets = {} } = {}) {
   mount(document);
   const dispose = () => {
     stopped = true;
+    refreshing?.abort();follow();
     navigation?.abort();for(const controller of prefetchControllers)controller.abort();stopStreaming();
     document.removeEventListener('pointerover',onHover);document.removeEventListener('web:mutation',invalidate);
     unmount(document);

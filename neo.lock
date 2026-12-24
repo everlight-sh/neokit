@@ -34,7 +34,7 @@
       },
       "name": "neo-oauth2",
       "path": "../neo-libs/oauth2",
-      "sha256": "73e87fb68ec82ca8ff5aa45a30b988d848da003a7f6ce4daa2dfc2a357887eea",
+      "sha256": "faf6e6ab00ba913018b56f8faeeaee277589bf597c387cbe085db5c89435929a",
       "version": "0.1.0"
     },
     "neo-postgres@0.1.0": {
@@ -42,7 +42,7 @@
       "dependency_paths": {},
       "name": "neo-postgres",
       "path": "../neo-libs/postgres",
-      "sha256": "b6c94e19a5df553c1e47c7a38a4526c4a9a505867ff9732bb34b51559dda6803",
+      "sha256": "854e22f69e3b2d45775913bb493d38a21d938065c5fa764f5642a5923bc3fe19",
       "version": "0.1.0"
     },
     "neo-web-cache@0.1.0": {
@@ -61,7 +61,7 @@
       "sha256": "e63ad2479b644a28b600f105390b53b6ebfa5f91de0758f70f335bd4cd3dedc5",
       "version": "0.1.0"
     },
-    "neokit@0.1.0-alpha.3": {
+    "web@0.3.0": {
       "dependencies": {
         "document-store": "neo-document-store@0.1.0",
         "http-server": "neo-http-server@0.1.0",
@@ -78,11 +78,11 @@
         "web-cache": "../neo-libs/web-cache",
         "web-security": "../neo-libs/web-security"
       },
-      "name": "neokit",
+      "name": "web",
       "path": ".",
       "sha256": null,
-      "version": "0.1.0-alpha.3"
+      "version": "0.3.0"
     }
   },
-  "root": "neokit@0.1.0-alpha.3"
+  "root": "web@0.3.0"
 }

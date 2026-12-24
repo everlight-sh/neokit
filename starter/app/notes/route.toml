@@ -1,0 +1,2 @@
+handler = "notes_change"
+methods = ["POST"]

@@ -48,6 +48,9 @@ type CmdSpec = { prog:Arr u8 _, description:Arr u8 _, actions:Arr CmdAction _,
 fn cmd_commands() -> Arr Arr u8 _ _
   = text_split("prepare build serve dev export test init release doctor revalidate password migrate preview"," ")
 
+fn cmd_extension_commands() -> Arr Arr u8 _ _
+  = text_split("dev build serve export init doctor revalidate password migrate preview"," ")
+
 private fn cmd_two(borrow a:Arr u8 _, borrow b:Arr u8 _) -> Arr Arr u8 _ _ = push(push(text_words(),a),b)
 private fn cmd_help_action() -> CmdAction
   = CmdAction { strings=cmd_two("-h","--help"), dest="help", kind=0, path=false, number=false, choices=text_words(),
@@ -65,14 +68,17 @@ private fn cmd_path_option(borrow option:Arr u8 _) -> CmdAction = cmd_value(opti
 private fn cmd_port() -> CmdAction = cmd_value("--port",false,true,text_words(),false,text_empty())
 
 ; The parser of a subcommand, or the top-level parser for "".
-fn cmd_spec(borrow command:Arr u8 _) -> CmdSpec
+fn cmd_spec(borrow command:Arr u8 _) -> CmdSpec = cmd_spec_named("neokit",command)
+; program is "neokit", or "neo web" for the extension, which has no commands
+; for working on the framework itself.
+fn cmd_spec_named(borrow program:Arr u8 _, borrow command:Arr u8 _) -> CmdSpec
   = let help=push(cmd_no_actions(),cmd_help_action()) in
     let site=push(push(push(help,cmd_path_option("--app")),cmd_path_option("--out")),
       cmd_value("--profile",false,false,cmd_two("release","dev"),false,text_empty())) in
-    let top=len(command)==0 in
+    let top=len(command)==0 in let own=text_equal(program,"neokit") in
     let actions=
       if top then push(help,CmdAction { strings=text_words(), dest="command", kind=4, path=false, number=false,
-                                        choices=cmd_commands(), required=true, help=text_empty() })
+                                        choices=if own then cmd_commands() else cmd_extension_commands(), required=true, help=text_empty() })
       else if text_equal(command,"build") then site
       else if text_equal(command,"serve") then push(push(site,cmd_port()),cmd_flag("--no-build",text_empty()))
       else if text_equal(command,"dev") then push(site,cmd_port())
@@ -94,11 +100,11 @@ fn cmd_spec(borrow command:Arr u8 _) -> CmdSpec
         push(push(push(help,cmd_path_option("--app")),cmd_path_option("--out")),cmd_flag("--build-only",text_empty()))
       else if text_equal(command,"preview") then push(push(help,cmd_path_option("--dir")),cmd_port())
       else help in
-    CmdSpec { prog=if top then "neokit" else concat("neokit ",command),
-              description=if top then "NeoKit: native SSR and static sites with optional browser modules" else text_empty(),
+    CmdSpec { prog=if top then program else concat(program," ",command),
+              description=if top then concat(if own then "NeoKit" else "Neo web",": native SSR and static sites with optional browser modules") else text_empty(),
               actions=actions,
-              subnames=if top then text_split("prepare release password"," ") else text_words(),
-              subhelps=if top then push(push(push(text_words(),"prepare reusable checked native framework libraries (no application code)"),
+              subnames=if top && own then text_split("prepare release password"," ") else text_words(),
+              subhelps=if top && own then push(push(push(text_words(),"prepare reusable checked native framework libraries (no application code)"),
                 "create a checksummed NeoKit SDK archive"),"hash a password using the shared native security library") else text_words() }
 
 private fn cmd_action_at(borrow spec:CmdSpec, i:i64) -> CmdAction
@@ -487,11 +493,13 @@ private fn cmd_stop(borrow spec:CmdSpec, borrow run:CmdRun, width:i64) -> CmdPar
 
 ; parse_args() of neokit's parser on argv (without the program name).
 fn cmd_parse_with(borrow argv:Arr Arr u8 _ _, borrow root:Arr u8 _, borrow cwd:Arr u8 _, web:bool, borrow columns:Arr u8 _) -> CmdParsed
+  = cmd_parse_named("neokit",argv,root,cwd,web,columns)
+fn cmd_parse_named(borrow program:Arr u8 _, borrow argv:Arr Arr u8 _ _, borrow root:Arr u8 _, borrow cwd:Arr u8 _, web:bool, borrow columns:Arr u8 _) -> CmdParsed
   = let width=cmd_width(columns) in
-    let top=cmd_spec(text_empty()) in
+    let top=cmd_spec_named(program,text_empty()) in
     let first=cmd_run(top,argv) in
     if first.outcome!=1 then cmd_stop(top,first,width) else
-    let spec=cmd_spec(first.command) in
+    let spec=cmd_spec_named(program,first.command) in
     let second=cmd_run(spec,first.rest) in
     if second.outcome!=1 then cmd_stop(spec,second,width) else
     let extras=text_concat_words(first.extras,second.extras) in
@@ -500,10 +508,11 @@ fn cmd_parse_with(borrow argv:Arr Arr u8 _ _, borrow root:Arr u8 _, borrow cwd:A
 
 ; cmd_parse_with in the working directory, with COLUMNS from environment.
 ; A working directory that cannot be read is an error (exit 1).
-effect(fs) fn cmd_parse(borrow argv:Arr Arr u8 _ _, borrow root:Arr u8 _, borrow environment:Arr Arr u8 _ _) -> CmdParsed
+effect(fs) fn cmd_parse(borrow program:Arr u8 _, borrow argv:Arr Arr u8 _ _, borrow root:Arr u8 _, borrow environment:Arr Arr u8 _ _) -> CmdParsed
   = match host_cwd() {
-      Err(message) => CmdParsed { ok=false, exit=1, stdout=text_empty(), stderr=concat("neokit: ",message,"\n"), args=cmd_no_args() },
+      Err(message) => CmdParsed { ok=false, exit=1, stdout=text_empty(), stderr=concat(program,": ",message,"\n"), args=cmd_no_args() },
       Ok(cwd) =>
         let columns=host_env_get(environment,"COLUMNS") in
-        cmd_parse_with(argv,root,cwd,host_is_file(host_join(cwd,"web.toml")),if columns.present then columns.value else text_empty())
+        ; The extension only works on the project it is run in.
+        cmd_parse_named(program,argv,root,cwd,!text_equal(program,"neokit") || host_is_file(host_join(cwd,"web.toml")),if columns.present then columns.value else text_empty())
     }

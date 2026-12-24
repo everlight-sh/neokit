@@ -1,0 +1,8 @@
+[package]
+name = "@PACKAGE@"
+version = "0.1.0"
+entry = "app/page.neo"
+
+[dependencies]
+web = "@WEB@"
+db = "@DB@"

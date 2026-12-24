@@ -209,7 +209,9 @@ effect(fs,env) fn gen_compiler_env(borrow root:Arr u8 _) -> Result<Arr Arr u8 _ 
     let found=if len(launcher)>0 then host_resolve(launcher) else gen_ok(text_empty()) in
     let candidate=match found { Ok(path) => if len(path)>0 then host_parent(path) else text_empty(), Err(message) => text_empty() } in
     let fallback=if gen_native_root(sibling) then sibling else if len(candidate)>0 && gen_native_root(candidate) then candidate else sibling in
-    let configured=env_get("NEO_HOME") in
+    ; The extension runs with the compiler that started it.
+    let started=env_get("NEO_EXTENSION_ROOT") in
+    let configured=env_get(if started.present then "NEO_ROOT" else "NEO_HOME") in
     let chosen=if configured.present then configured.value else fallback in
     let expanded=host_expanduser(chosen)? in
     let compiler=host_resolve(expanded)? in
@@ -224,12 +226,27 @@ fn gen_compiler_command(borrow environment:Arr Arr u8 _ _) -> Arr Arr u8 _ _
 ; for NEOKIT_LIBRARY_CACHE=off.
 type GenCache = { enabled:bool, path:Arr u8 _ }
 effect(fs,env) fn gen_library_cache() -> Result<GenCache,Arr u8 _>
-  = let value=env_get("NEOKIT_LIBRARY_CACHE") in
+  = let value=host_setting("LIBRARY_CACHE") in
     if value.present && text_equal(value.value,"off") then Ok::<GenCache,Arr u8 _>(GenCache { enabled=false, path=text_empty() })
     else if value.present && len(value.value)>0 then
       (let expanded=host_expanduser(value.value)? in let resolved=host_resolve(expanded)? in
        Ok::<GenCache,Arr u8 _>(GenCache { enabled=true, path=resolved }))
     else let home=host_cache_home()? in Ok::<GenCache,Arr u8 _>(GenCache { enabled=true, path=host_join(home,"neokit/native") })
+
+; The project's other extensions (db = "0.3.0"): like the framework, each is
+; compiled once and then linked, so an edit rebuilds the application alone.
+; root is <home>/web/<version>/web.
+private effect(fs) fn gen_extension_roots(borrow root:Arr u8 _, borrow project:Arr u8 _) -> Arr Arr u8 _ _
+  = let home=host_parent(host_parent(host_parent(root))) in
+    match gen_load_toml(host_join(project,"neo.toml")) {
+      Err(message) => text_words(),
+      Ok(config) => match toml_get(config,"dependencies") {
+        None => text_words(),
+        Some(table) => let names=json_object_keys(table) in
+          loop (out=text_words(), i=0) while i<len(names)
+            next (let name=text_word(names,i) in let version=json_text(json_object_value_at(table,i).value) in
+                  let library=if version.ok then host_join(home,concat(name,"/",version.value,"/",name,"/src/lib.neo")) else text_empty() in
+                  if version.ok && !text_equal(name,"web") && host_is_file(library) then text_concat_words(out,gen_two("--library-root",library)) else out, i+1) yield out } }
 
 ; native_build(source, target, profile=profile, package_root=package_root):
 ; builds beside the target, then renames it into place, and prints the
@@ -247,7 +264,7 @@ effect(fs,env,process,time) fn gen_native_build(borrow root:Arr u8 _, borrow sou
       gen_two("--package-root",if len(package_root)>0 then host_normalize(package_root) else root)) in
     let flagged=if dev then push(optimized,"--dev") else optimized in
     let cache=gen_library_cache()? in
-    let full=if cache.enabled then text_concat_words(text_concat_words(flagged,gen_two("--library-cache",cache.path)),gen_two("--library-root",host_join(root,"src/lib.neo"))) else flagged in
+    let full=if cache.enabled then text_concat_words(text_concat_words(flagged,gen_two("--library-cache",cache.path)),text_concat_words(gen_two("--library-root",host_join(root,"src/lib.neo")),if env_get("NEO_EXTENSION_ROOT").present then gen_extension_roots(root,package_root) else text_words())) else flagged in
     let run=host_run_with(full,env,root,text_empty()) in
     if !run.ok then gen_err(run.error) else
     let stdout=text_universal_newlines(run.output) in
@@ -548,7 +565,8 @@ private effect(fs) fn gen_tailwind(borrow root:Arr u8 _, borrow app:Arr u8 _) ->
 ; compile_css(app, source, directory): runs the installed Tailwind CLI on one
 ; stylesheet and prints its version, the file, the size and the time.
 effect(fs,env,process,time) fn gen_compile_css(borrow root:Arr u8 _, borrow app:Arr u8 _, borrow source:Arr u8 _, borrow directory:Arr u8 _) -> Result<Arr u8 _,Arr u8 _>
-  = let tailwind=gen_tailwind(root,app)? in
+  = if len(host_which("bun"))==0 then gen_err(concat("Tailwind in ",source," needs Bun: install it from https://bun.sh, or write plain CSS")) else
+    let tailwind=gen_tailwind(root,app)? in
     let start=monotonic_ns() in
     let temporary=host_mkdtemp(".tailwind-",directory)? in
     let output=host_join(temporary,"output.css") in
@@ -582,14 +600,29 @@ private effect(fs) fn gen_remove_existing(borrow path:Arr u8 _) -> Result<i64,Ar
 private effect(fs) fn gen_move_existing(borrow path:Arr u8 _, borrow target:Arr u8 _) -> Result<i64,Arr u8 _>
   = if host_exists(path) then host_rename(path,target) else Ok::<i64,Arr u8 _>(0)
 type GenBundle = { assets:Arr MetaPair _, files:Arr MetaPair _ }
-private effect(fs,env,process,time) fn gen_bundle_client(borrow entry:Arr u8 _, borrow staging:Arr u8 _, dev:bool) -> Result<Arr MetaPair _,Arr u8 _>
-  = if !host_is_file(entry) then Ok::<Arr MetaPair _,Arr u8 _>(meta_no_pairs()) else
+; The standard browser client comes bundled in client/built (tools/client.ts
+; makes it), so Bun is only needed for an application's own browser code.
+private effect(fs,process) fn gen_copy_client(borrow built:Arr u8 _, borrow staging:Arr u8 _) -> Result<i64,Arr u8 _>
+  = let files=host_glob(built,"*") in
+    loop (done=Ok::<i64,Arr u8 _>(0), i=0) while i<len(files) && gen_ok_int(done)
+      next (match host_read_bytes(text_word(files,i)) {
+              Err(message) => Err::<i64,Arr u8 _>(message),
+              Ok(bytes) => host_write_bytes(host_join(staging,host_name(text_word(files,i))),bytes) }, i+1) yield done
+private fn gen_ok_int(borrow r:Result<i64,Arr u8 _>) -> bool = match r { Ok(n) => true, Err(m) => false }
+private effect(fs,env,process,time) fn gen_run_bun(borrow root:Arr u8 _, borrow entry:Arr u8 _, borrow staging:Arr u8 _, dev:bool) -> Result<i64,Arr u8 _>
+  = if len(host_which("bun"))==0 then Err::<i64,Arr u8 _>(concat(entry," needs Bun, which bundles an application's own browser code: install it from https://bun.sh, or remove the file to use the standard client")) else
     let argv=push(push(push(push(push(push(push(push(push(push(push(text_words(),"bun"),"build"),entry),"--target=browser"),"--format=esm"),"--splitting"),
       "--reject-unresolved"),concat("--entry-naming=",if dev then "client.js" else "client-[hash].js")),"--chunk-naming=chunk-[hash].js"),
       concat("--outdir=",staging)),if dev then "--sourcemap=linked" else "--minify") in
-    let run=host_run_inherit(argv,env_list(),text_empty()) in
-    if !run.ok then Err::<Arr MetaPair _,Arr u8 _>(run.error)
-    else if run.code!=0 then Err::<Arr MetaPair _,Arr u8 _>(host_process_error(argv,run)) else
+    ; import { start } from "neo-web" finds client/modules/neo-web.
+    let run=host_run_inherit(argv,host_env_set(env_list(),"NODE_PATH",host_join(root,"client/modules")),text_empty()) in
+    if !run.ok then Err::<i64,Arr u8 _>(run.error)
+    else if run.code!=0 then Err::<i64,Arr u8 _>(host_process_error(argv,run)) else Ok::<i64,Arr u8 _>(0)
+private effect(fs,env,process,time) fn gen_bundle_client(borrow root:Arr u8 _, borrow entry:Arr u8 _, borrow staging:Arr u8 _, dev:bool) -> Result<Arr MetaPair _,Arr u8 _>
+  = if !host_is_file(entry) then Ok::<Arr MetaPair _,Arr u8 _>(meta_no_pairs()) else
+    let built=host_join(root,if dev then "client/built/dev" else "client/built/release") in
+    let made=(if text_equal(entry,host_join(root,"client/index.js")) && host_is_dir(built) then gen_copy_client(built,staging)
+      else gen_run_bun(root,entry,staging,dev))? in
     let entries=host_glob(staging,if dev then "client.js" else "client-*.js") in
     if len(entries)!=1 then Err::<Arr MetaPair _,Arr u8 _>("Expected one browser client entry") else
     let name=host_name(text_word(entries,0)) in
@@ -642,7 +675,7 @@ effect(fs,env,process,time) fn gen_bundle_assets(borrow root:Arr u8 _, borrow ap
     let made=host_mkdir(staging,true,false)? in
     let tailwind=gen_css_inputs(app)? in
     let entry=gen_client_entry(root,app) in
-    let client=gen_bundle_client(entry,staging,dev)? in
+    let client=gen_bundle_client(root,entry,staging,dev)? in
     let styles=host_glob(host_join(app,"styles"),"*.css") in
     let css=loop (s=GenStyles { assets=client, err=text_empty() }, i=0) while len(s.err)==0 && i<len(styles)
       next (gen_style(s,root,app,text_word(styles,i),staging,tailwind,dev), i+1) yield s in
@@ -1114,7 +1147,7 @@ private fn gen_cached_code(borrow route:GenRoute, borrow identity:Arr u8 _) -> A
       "if !neokit_cacheable(request)",bypass," then web_document(render_",key,"(request,fragment)) else ",
       lets,"let cache=neokit_cache() in let key=concat(",tpl_literal(identity),",request.path,",query_key,",if fragment then \":fragment\" else \":document\") in "),
       concat("let entry=web_cache_tagged_key(cache,key,",tpl_literal(route.tag),",request.stamp) in let hit=web_cache_read(cache,entry,request.stamp) in ",
-      "let configured=env_get(\"NEOKIT_REVALIDATE_TOKEN\").value in let supplied=web_request_header(request,\"x-neokit-revalidate\") in ",
+      "let configured=web_setting(\"REVALIDATE_TOKEN\").value in let supplied=web_request_header(request,\"x-neokit-revalidate\") in ",
       "let force=len(configured)>=32 && crypto_equal(configured,supplied) in ",
       "if hit.present && !force then let split=str_find(hit.value,\"\\n\") in let until=int_parse(str_slice(hit.value,0,split.value)) in ",
       "let stale=until.ok && until.value<=request.stamp in "),

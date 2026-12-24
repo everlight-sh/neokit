@@ -1,0 +1,5 @@
+.neokit/
+.neo-build/
+node_modules/
+data/
+.env

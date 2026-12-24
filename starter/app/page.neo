@@ -1,0 +1,10 @@
+import "store.neo"
+
+type NotesPage = { title:Arr u8 _, name:Arr u8 _, csrf:Arr u8 _, notes:Arr Note _ }
+
+effect fn signed_in(request:WebRequest) -> WebResponse
+  = if app_session(request).authenticated then web_continue() else web_redirect("/login",303)
+
+effect fn notes_page(request:WebRequest) -> NotesPage
+  = let session=app_session(request) in
+    NotesPage { title="Notes",name=session.subject,csrf=session.csrf,notes=notes_for(session.subject) }

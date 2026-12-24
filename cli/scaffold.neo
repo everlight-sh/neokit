@@ -44,7 +44,7 @@ private fn scf_fail(borrow message:Arr u8 _) -> Result<i64,Arr u8 _> = Err::<i64
 private fn scf_done() -> Result<i64,Arr u8 _> = Ok::<i64,Arr u8 _>(0)
 
 ; The framework's [package] version, as tomllib reads it.
-private effect(fs) fn scf_version(borrow root:Arr u8 _) -> Result<Arr u8 _,Arr u8 _>
+effect(fs) fn scf_version(borrow root:Arr u8 _) -> Result<Arr u8 _,Arr u8 _>
   = let path=host_join(root,"neo.toml") in
     let raw=host_read_bytes(path)? in
     let config=toml_load(path,raw)? in
@@ -57,7 +57,7 @@ private effect(fs) fn scf_version(borrow root:Arr u8 _) -> Result<Arr u8 _,Arr u
 
 ; Path(path).exists() and any(path.iterdir()): a non-directory is
 ; NotADirectoryError, as iterdir raises it.
-private effect(fs) fn scf_check_empty(borrow path:Arr u8 _) -> Result<i64,Arr u8 _>
+effect(fs) fn scf_check_empty(borrow path:Arr u8 _) -> Result<i64,Arr u8 _>
   = if !host_exists(path) then scf_done() else
     let names=host_listdir(path)? in
     if len(names)>0 then scf_fail("Project destination must be empty") else scf_done()

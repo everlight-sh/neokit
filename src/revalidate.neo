@@ -6,9 +6,9 @@ import "std:io"
 ; Separate native worker: the HTTP server continues serving stale public pages.
 ; The token authorizes refreshes only, never private data or other hostnames.
 effect fn main()->unit
-  = let cache=neokit_cache() in let token=env_get("NEOKIT_REVALIDATE_TOKEN").value in check len(token)>=32 in
-    let configured=env_get("NEOKIT_REVALIDATE_HOST") in let host=if configured.present then configured.value else "127.0.0.1" in
-    let configured=env_get("NEOKIT_REVALIDATE_PORT") in let port=if configured.present then int_parse(configured.value).value else 8094 in check port>0 && port<65536 in
+  = let cache=neokit_cache() in let token=web_setting("REVALIDATE_TOKEN").value in check len(token)>=32 in
+    let configured=web_setting("REVALIDATE_HOST") in let host=if configured.present then configured.value else "127.0.0.1" in
+    let configured=web_setting("REVALIDATE_PORT") in let port=if configured.present then int_parse(configured.value).value else 8094 in check port>0 && port<65536 in
     ; Every 300 rounds of 200 ms, about once a minute, expired entries are swept.
     loop(round=0) while round>=0 next(
       let swept=if round!=0 then 0 else let clock=time_unix_ms() in if clock.ok then web_cache_sweep(cache,clock.value).value else 0 in

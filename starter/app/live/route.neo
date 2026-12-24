@@ -1,0 +1,5 @@
+import "../store.neo"
+
+effect fn notes_live(request:WebRequest) -> Arr u8 _
+  = if app_session(request).authenticated then web_subscribe(request,notes_channel())
+    else web_encode_close_at(web_reply(401,"Sign in first","text/plain"),false,request.stamp)

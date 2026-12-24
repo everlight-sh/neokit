@@ -1,7 +1,14 @@
 [package]
-name = "neokit"
-version = "0.1.0-alpha.3"
+name = "web"
+version = "0.3.0"
 entry = "src/lib.neo"
+
+[command]
+name = "web"
+entry = "cli/main.neo"
+handles = ["dev", "build"]
+opt-level = 0
+files = ["cli", "client", "src", "starter", "docs", "README.md", "LICENSE"]
 
 [dependencies]
 http-server={path="../neo-libs/http-server",version="0.1.0"}

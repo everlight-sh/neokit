@@ -329,9 +329,17 @@
 === neo.toml
 {
   "package": {
-    "name": "neokit",
-    "version": "0.1.0-alpha.3",
+    "name": "web",
+    "version": "0.3.0",
     "entry": "src/lib.neo"
+  },
+  "command": {
+    "name": "web",
+    "entry": "cli/main.neo",
+    "handles": [
+      "dev",
+      "build"
+    ]
   },
   "dependencies": {
     "http-server": {

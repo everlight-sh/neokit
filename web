@@ -167,4 +167,5 @@ fi
 
 NEOKIT_ROOT=$root
 export NEOKIT_ROOT
+unset NEO_EXTENSION_ROOT
 exec "$exe" "$@"

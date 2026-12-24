@@ -335,6 +335,9 @@ private fn host_env_at(borrow env:Arr Arr u8 _ _, borrow name:Arr u8 _) -> i64
   = let prefix=concat(name,"=") in
     loop (i=0, found= -1) while found<0 && i<len(env) next (i+1, if text_starts(text_word(env,i),prefix) then i else -1) yield found
 ; env.get(name).
+; A framework setting: NEO_WEB_name, or NEOKIT_name as it was called before.
+effect(env) fn host_setting(borrow name:Arr u8 _) -> OptionBytes
+  = let named=env_get(concat("NEO_WEB_",name)) in if named.present then named else env_get(concat("NEOKIT_",name))
 fn host_env_get(borrow env:Arr Arr u8 _ _, borrow name:Arr u8 _) -> OptionBytes
   = let at=host_env_at(env,name) in if at<0 then none_bytes() else some_bytes(text_from(text_word(env,at),len(name)+1))
 ; env[name]=value: replaces the first entry in place (and drops later ones

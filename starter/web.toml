@@ -1,0 +1,5 @@
+[site]
+name = "@NAME@"
+
+[server]
+startup = "app_start"

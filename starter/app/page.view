@@ -1,0 +1,33 @@
+@props(title:text, name:text, csrf:text, notes:Note[])
+@type Note(id:text, author:text, text:text, mine:bool)
+<header>
+  <h1>{{ title }}</h1>
+  <form method="post" action="/logout">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <span>{{ name }}</span> <button>Sign out</button>
+  </form>
+</header>
+
+<form class="add" method="post" action="/notes" data-web-form>
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <input name="text" maxlength="500" required autofocus aria-label="New note" placeholder="Write a note">
+  <button name="action" value="add">Add</button>
+  <output data-web-status role="status"></output>
+</form>
+
+<!-- data-web-live keeps this list current in every open browser. -->
+<ul id="notes" data-web-live="/live">
+  {% for note in notes %}
+  <li>
+    <p>{{ note.text }}<small>{{ note.author }}</small></p>
+    {% if note.mine %}
+    <form method="post" action="/notes" data-web-form>
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ note.id }}">
+      <button name="action" value="remove">Remove</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+  {% if !notes %}<li><p>No notes yet. Add one, and open this page in a second window to see it appear there too.</p></li>{% endif %}
+</ul>
