@@ -6,8 +6,4 @@ import "store.neo"
 ; http_workers(1) from std:http_workers.
 effect fn app_start() -> IntResult
   = let folder=fs_mkdir(app_folder()) in
-    let key=app_key_made() in if !key.ok then key else db_share(app_db())
-effect fn app_key_made() -> IntResult
-  = if fs_read(app_file("session.key")).ok then int_ok(0) else
-    let random=random_bytes(32) in if !random.ok then int_error(random.error.code,random.error.message,0) else
-    fs_atomic_replace_mode(app_file("session.key"),base64url_encode(random.value),384)
+    if len(app_key())==0 then int_error(5,"data/session.key cannot be read or made",0) else db_share(app_db())

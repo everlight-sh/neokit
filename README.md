@@ -145,6 +145,8 @@ mkdir -p "$NEOKIT_DATA_DIR"
 ./neokit serve --app examples/dashboard --out build/dashboard
 ```
 
+An application that keeps its own accounts, as the one from `neo init --web` does, can leave the session key to `web_secret(path)`: it makes a random key in a file that only this user can read, and reads that file once per process.
+
 `NEOKIT_ADMIN_USER` defaults to `admin`. The embedded document store serializes transactions with a separate flock file, writes a new document, fsyncs it, atomically renames it and fsyncs the directory. It limits documents to 16 MiB; the example caps tasks at 10,000. It is a local single-file JSON store, with no joins, indexes or SQLite compatibility. `app/migrate.neo` returns `IntResult`; migrations and schema versions remain explicit application code.
 
 The reusable PostgreSQL package supports native v3 wire connections over caller-owned TCP/TLS, trust or SCRAM-SHA-256 auth, parameterized extended queries, SQL error recovery and bounded connection-pool bookkeeping. Results preserve text/NULL values rather than coercing decimal or large integers. The caller supplies credentials, verified transport, deadlines and resource cleanup. See [database profile](../neo-libs/postgres/README.md). The reusable SELECT/INSERT/UPDATE/DELETE builder quotes checked identifiers, binds values separately, supports null-safe equality filters and requires explicit mutation predicates. There is no ORM, MD5 auth, COPY or binary-column codec. A standalone independent protocol peer tests authentication, framing, injection-shaped parameters and reuse; The async suite also exercises a real PostgreSQL server using SCRAM.

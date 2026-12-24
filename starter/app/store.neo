@@ -15,9 +15,9 @@ fn app_text(document:Json,name:Arr u8 n) -> Arr u8 _ = json_text(json_get(docume
 
 ; ---- sessions
 
-; Signs the session cookies. app_start makes it once.
-effect(env,fs) fn app_key() -> Arr u8 _ = fs_read(app_file("session.key")).value
-effect(env,fs) fn app_session(request:WebRequest) -> WebSession
+; Signs the session cookies. The first start makes the file.
+effect fn app_key() -> Arr u8 _ = web_secret(app_file("session.key"))
+effect fn app_session(request:WebRequest) -> WebSession
   = web_session_read(request,app_key(),app_file("sessions"))
 ; The address people use: NEO_WEB_ORIGIN, or the one in this request.
 effect(env) fn app_origin(request:WebRequest) -> Arr u8 _
@@ -49,9 +49,9 @@ effect fn note_remove(author:Arr u8 _,id:Arr u8 _) -> bool
     db_delete(app_db(),"notes",id).status==0
 ; The newest hundred notes.
 effect fn notes_for(reader:Arr u8 _) -> Arr Note _
-  = let records=json_array_values(db_all(app_db(),"notes",100).value) in
-    arr(i in 0..len(records)) let document=json_get(records[i],"document").value in let author=app_text(document,"author") in
-      Note { id=app_text(records[i],"key"),author=author,text=app_text(document,"text"),mine=str_equal(author,reader) }
+  = let records=db_list(app_db(),"notes","",100).records in
+    arr(i in 0..len(records)) let note=records[i].document in let author=app_text(note,"author") in
+      Note { id=records[i].key,author=author,text=app_text(note,"text"),mine=str_equal(author,reader) }
 
 ; Open pages listen to this channel (app/live) and refresh their notes.
 effect(process) fn notes_channel() -> EventChannel = web_channel("notes")

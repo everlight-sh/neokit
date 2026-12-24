@@ -1,1 +1,19 @@
 import "pkg:web-security"
+import "std:base64"
+import "std:fs"
+import "std:process_slot"
+import "std:random"
+
+; A random key in a file that only this user can read, made the first time.
+; A process reads the file once, so a changed key needs a restart. Empty when
+; the file can be neither read nor made: signatures with it are refused.
+;   let session=web_session_read(request,web_secret("data/session.key"),...)
+private type WebSecret = { path:Arr u8 _,value:Arr u8 _ }
+effect(fs,process,unsafe) fn web_secret(path:Arr u8 _) -> Arr u8 _
+  = let kept=if process_slot_filled(2) then process_slot_take::<WebSecret>(2) else WebSecret { path="",value="" } in
+    let secret=if len(kept.value)>0 && str_equal(kept.path,path) then kept else WebSecret { path=path,value=web_secret_file(path) } in
+    let value=secret.value in let put=process_slot_put(2,secret) in value
+private effect(fs,process) fn web_secret_file(path:Arr u8 _) -> Arr u8 _
+  = let saved=fs_read(path) in if saved.ok then str_trim(saved.value) else if saved.error.code!=2 then "" else
+    let random=random_bytes(32) in if !random.ok then "" else let made=base64url_encode(random.value) in
+    if fs_atomic_replace_mode(path,made,384).ok then made else ""
