@@ -51,9 +51,24 @@ test.skipIf(!DB)("the starter: create, build without Bun, sign in, notes, live u
       const text = (await request(port, "/", { headers: { Cookie: cookie } })).text;
       expect(text).toContain("first");
       const _csrf = /name="_csrf" value="([^"]+)"/.exec(text)![1];
+      // Every worker remembers this cookie and these notes after enough requests.
+      const everywhere = async (Cookie: string) => Promise.all(Array.from({ length: 48 }, () => request(port, "/", { headers: { Cookie } })));
+      const headers = { Cookie: cookie, Origin: `http://127.0.0.1:${port}`, "Content-Type": "application/x-www-form-urlencoded" };
+      for (let i = 0; i < 5; i++) {
+        for (const page of await everywhere(cookie)) expect(page.text).toContain("<span>ana</span>");
+        expect((await request(port, "/notes", { method: "POST", body: form({ action: "add", text: `new ${i}`, _csrf }), headers })).status).toBe(303);
+        for (const page of await everywhere(cookie)) expect(page.text).toContain(`<p>new ${i}<`);
+      }
+      // A remembered cookie does not let one that differs in any part in.
+      const [name, value] = cookie.split("="), parts = value.split(".");
+      const other = (at: number) => parts.map((part, i) => i === at ? (part[0] === "A" ? "B" : "A") + part.slice(1) : part).join(".");
+      const changed = [...parts.keys()].map(other).concat(value.slice(0, -1), value + "A", parts.slice(0, -1).join("."), value + "; " + name + "=" + value,
+        [parts[0], parts[1], parts[2], parts[3], String(Number(parts[4]) + 1), parts[5]].join("."));
+      for (const token of changed) for (const page of (await everywhere(`${name}=${token}`)).slice(0, 48)) expect([token, page.header("Location")]).toEqual([token, "/login"]);
+      expect((await request(port, "/", { headers: { Cookie: cookie } })).text).toContain("<span>ana</span>");
       const out = await request(port, "/logout", { method: "POST", body: form({ _csrf }), headers: { Cookie: cookie, Origin: `http://127.0.0.1:${port}`, "Content-Type": "application/x-www-form-urlencoded" } });
       expect(out.header("Location")).toBe("/login");
-      expect((await request(port, "/", { headers: { Cookie: cookie } })).header("Location")).toBe("/login");
+      for (const page of await everywhere(cookie)) expect(page.header("Location")).toBe("/login");
     });
     run(["neo", "db", "verify", join(data, "db")], { cwd: project, env });
     expect(run(["neo", "db", "show", join(data, "db"), "notes"], { cwd: project, env })).toContain('"first"');

@@ -145,7 +145,7 @@ mkdir -p "$NEOKIT_DATA_DIR"
 ./neokit serve --app examples/dashboard --out build/dashboard
 ```
 
-An application that keeps its own accounts, as the one from `neo init --web` does, can leave the session key to `web_secret(path)`: it makes a random key in a file that only this user can read, and reads that file once per process.
+An application that keeps its own accounts, as the one from `neo init --web` does, can leave the session key to `web_secret(path)`: it makes a random key in a file that only this user can read, and reads that file once per process. `web_session(request,secret_file,directory)` reads the session with that key. It gives what `web_session_read` gives, but a process checks each cookie's signature only once, and reads whether the session was revoked once per request, so a page's guard and loader can both ask.
 
 `NEOKIT_ADMIN_USER` defaults to `admin`. The embedded document store serializes transactions with a separate flock file, writes a new document, fsyncs it, atomically renames it and fsyncs the directory. It limits documents to 16 MiB; the example caps tasks at 10,000. It is a local single-file JSON store, with no joins, indexes or SQLite compatibility. `app/migrate.neo` returns `IntResult`; migrations and schema versions remain explicit application code.
 
