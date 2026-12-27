@@ -11,14 +11,13 @@ effect(env) fn app_folder() -> Arr u8 _
   = let set=web_setting("DATA_DIR") in if set.present && len(set.value)>0 then set.value else "data"
 effect(env) fn app_file(name:Arr u8 n) -> Arr u8 _ = concat(app_folder(),"/",name)
 effect(env) fn app_db() -> Db = db(app_file("db"))
-fn app_text(document:Json,name:Arr u8 n) -> Arr u8 _ = json_text(json_get(document,name).value).value
 
 ; ---- sessions
 
 ; Signs the session cookies. The first start makes the file.
 effect fn app_key() -> Arr u8 _ = web_secret(app_file("session.key"))
 effect fn app_session(request:WebRequest) -> WebSession
-  = web_session_read(request,app_key(),app_file("sessions"))
+  = let folder=app_folder() in web_session(request,concat(folder,"/session.key"),concat(folder,"/sessions"))
 ; The address people use: NEO_WEB_ORIGIN, or the one in this request.
 effect(env) fn app_origin(request:WebRequest) -> Arr u8 _
   = let set=web_setting("ORIGIN") in if set.present then set.value else concat("http://",web_request_header(request,"host"))
@@ -32,7 +31,7 @@ effect fn app_account_create(name:Arr u8 _,password:Arr u8 _) -> bool
     db_put(app_db(),"accounts",name,json_parse(concat("{\"password\":",json_quote(hash.value),"}")).value).status==0
 effect fn app_password_right(name:Arr u8 _,password:Arr u8 _) -> bool
   = let account=db_get(app_db(),"accounts",name) in
-    account.status==0 && web_password_verify(password,app_text(account.value,"password"))
+    account.status==0 && web_password_verify(password,db_text(account.document,"password"))
 
 ; ---- notes
 
@@ -45,13 +44,13 @@ effect fn note_add(author:Arr u8 _,text:Arr u8 _,now:i64) -> bool
       json_parse(concat("{\"author\":",json_quote(author),",\"text\":",json_quote(text),"}")).value).status==0
 effect fn note_remove(author:Arr u8 _,id:Arr u8 _) -> bool
   = let note=db_get(app_db(),"notes",id) in
-    if note.status!=0 || !str_equal(app_text(note.value,"author"),author) then false else
+    if note.status!=0 || !str_equal(db_text(note.document,"author"),author) then false else
     db_delete(app_db(),"notes",id).status==0
 ; The newest hundred notes.
 effect fn notes_for(reader:Arr u8 _) -> Arr Note _
   = let records=db_list(app_db(),"notes","",100).records in
-    arr(i in 0..len(records)) let note=records[i].document in let author=app_text(note,"author") in
-      Note { id=records[i].key,author=author,text=app_text(note,"text"),mine=str_equal(author,reader) }
+    arr(i in 0..len(records)) let note=records[i].document in let author=db_text(note,"author") in
+      Note { id=records[i].key,author=author,text=db_text(note,"text"),mine=str_equal(author,reader) }
 
 ; Open pages listen to this channel (app/live) and refresh their notes.
 effect(process) fn notes_channel() -> EventChannel = web_channel("notes")
