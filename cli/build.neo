@@ -936,25 +936,27 @@ private fn gen_get_head() -> Arr u8 _ = gen_allowed_method(gen_two("GET","HEAD")
 ; header(response, name, value).
 fn gen_header(borrow response:Arr u8 _, borrow name:Arr u8 _, borrow value:Arr u8 _) -> Arr u8 _
   = concat("web_with_header(",response,",",tpl_literal(name),",",value,")")
+; The reply for bytes that are embedded in the program. Everything in it is known
+; now, so its head is checked here and not at each request: printable text.
+private fn gen_head_line(borrow name:Arr u8 _, borrow value:Arr u8 _) -> Arr u8 _ = concat(name,": ",value,"\r\n")
 private fn gen_reply(borrow body:Arr u8 _, borrow ctype:Arr u8 _, borrow control:Arr u8 _, borrow encoding:Arr u8 _, packed:bool,
     not_modified:bool, borrow etag:Arr u8 _) -> Arr u8 _
-  = let base=concat("web_reply(200,",tpl_literal(body),",",tpl_literal(ctype),")") in
-    let status=if not_modified then concat("web_status(",base,",304)") else base in
-    let cached=gen_header(status,"Cache-Control",tpl_literal(control)) in
-    let encoded=if len(encoding)>0 then gen_header(cached,"Content-Encoding",tpl_literal(encoding)) else cached in
-    let varied=if packed then gen_header(encoded,"Vary","\"Accept-Encoding\"") else encoded in
-    gen_header(varied,"ETag",etag)
+  = let head=concat(gen_head_line("Cache-Control",control),if len(encoding)>0 then gen_head_line("Content-Encoding",encoding) else text_empty(),
+      if packed then gen_head_line("Vary","Accept-Encoding") else text_empty(),gen_head_line("ETag",etag)) in
+    if !text_only(concat(ctype,control,encoding,etag)," -~") then "web_reply(500,\"Invalid response header\",\"text/plain; charset=utf-8\")" else
+    concat("WebResponse {status=",if not_modified then "304" else "200",",body=",tpl_literal(body),",content_type=",tpl_literal(ctype),
+      ",immutable=false,headers=",tpl_literal(head),"}")
 ; embedded_response(data, ctype, control): the GET/HEAD response for bytes
 ; embedded at build time, with its gzip variant, ETag and 304 replies.
 fn gen_embedded_response(borrow data:Arr u8 _, borrow ctype:Arr u8 _, borrow control:Arr u8 _) -> Arr u8 _
-  = let etag=tpl_literal(concat("W/\"",text_slice(host_sha256_hex(data),0,24),"\"")) in
+  = let etag=concat("W/\"",text_slice(host_sha256_hex(data),0,24),"\"") in
     let packed=if meta_compressible(ctype) then meta_compressed(data) else none_bytes() in
     let smallest=if packed.present then meta_brotli_compressed(data,packed) else none_bytes() in
     let plain=gen_reply(data,ctype,control,text_empty(),packed.present,false,etag) in
     let gzipped=if packed.present then concat("(if neokit_accepts(accepted,\"gzip\") then ",gen_reply(packed.value,ctype,control,"gzip",true,false,etag)," else ",plain,")") else plain in
     let brotli=if smallest.present then concat("(if neokit_accepts(accepted,\"br\") then ",gen_reply(smallest.value,ctype,control,"br",true,false,etag)," else ",gzipped,")") else gzipped in
     let response=if packed.present then concat("let accepted=web_request_header(request,\"accept-encoding\") in ",brotli) else brotli in
-    concat("(if !",gen_get_head()," then web_method_not_allowed(\"GET, HEAD\") else if neokit_not_modified(request,",etag,") then ",
+    concat("(if !",gen_get_head()," then web_method_not_allowed(\"GET, HEAD\") else if neokit_not_modified(request,",tpl_literal(etag),") then ",
       gen_reply(text_empty(),ctype,control,text_empty(),packed.present,true,etag)," else ",response,")")
 
 ; ---------------------------------------------------------------- API routes
@@ -1394,9 +1396,12 @@ private fn gen_server_code(borrow server:GenServer, borrow site:GenSite, borrow 
             if !api.streaming then o else
             let blocked=text_join(push(gen_prior(all_paths,api.url),"str_equal(request.path,\"/healthz\")")," || ") in
             concat(o,"if !head && ",gen_route_condition(api.url)," && !(",blocked,") then (if !",gen_allowed_method(api.allowed),
-              " then web_encode_at(",gen_policy(site,concat("web_method_not_allowed(",gen_methods_text(api.allowed),")")),",false,request.stamp) else ",
+              " then web_encode_reply(",gen_policy(site,concat("web_method_not_allowed(",gen_methods_text(api.allowed),")")),",false,request.stamp) else ",
               gen_stream_policy(site,concat(api.handler,"(",gen_route_request(api.url,"request"),")")),") else "), i+1) yield o in
-    let guard=if len(site.before)>0 then concat("let guard=",site.before,"(request) in if guard.status!=0 then web_encode_at(",gen_policy(site,"guard"),",head,request.stamp) else ") else text_empty() in
+    let guard_with=concat("let guard=",site.before,"(request) in if guard.status!=0 then ") in
+    let guard=if len(site.before)>0 then concat(guard_with,"web_encode_reply(",gen_policy(site,"guard"),",head,request.stamp) else ") else text_empty() in
+    ; An async page answers outside its request, where the server's state is another's.
+    let guard_async=if len(site.before)>0 then concat(guard_with,"web_encode_at(",gen_policy(site,"guard"),",head,request.stamp) else ") else text_empty() in
     let base_dispatch="web_dispatch(request,str_equal(web_header(raw,\"x-web-fragment\"),\"1\"))" in
     let after=if len(site.after)>0 then concat(site.after,"(request,",base_dispatch,")") else base_dispatch in
     let errored=if common.server_error then push(ended,"fn web_server_error(response:WebResponse) -> WebResponse = if response.status>=500 then response with {body=text_ServerError(response.status,\"The server could not complete this request.\"),content_type=\"text/html; charset=utf-8\"} else response") else ended in
@@ -1412,14 +1417,14 @@ private fn gen_server_code(borrow server:GenServer, borrow site:GenSite, borrow 
               gen_policy(site,concat("web_method_not_allowed(",gen_methods_text(api.allowed),")")),",false,request.stamp) else ",
               gen_stream_policy(site,concat(api.handler,"(",gen_route_request(api.url,"request"),")")),") else "), i+1) yield o in
     let buffered=concat("effect(fs,net,env,time,process) fn web_handle_buffered(raw:Arr u8 n)->Arr u8 _ = let clock=time_unix_ms() in let request=web_request(raw,clock.value) in let head=str_equal(request.method,\"HEAD\") in ",
-      guard,async_stream_dispatch,"web_encode_close_at(",dispatch,",head,request.stamp)") in
+      guard_async,async_stream_dispatch,"web_encode_close_at(",dispatch,",head,request.stamp)") in
     let async_order=route_precedence_order(arr(i in 0..len(asyncs)) gen_async_at(asyncs,i).url) in
     let async_dispatch=loop (o=text_empty(), i=0) while i<len(async_order)
       next (let item=gen_async_at(asyncs,gen_int_at(async_order,i)) in
             let prior=push(gen_prior(all_paths,item.url),"str_equal(request.path,\"/healthz\")") in
             let prior_dev=if dev then push(prior,"str_equal(request.path,\"/_neokit/dev\")") else prior in
             let condition=concat(gen_route_condition(item.url)," && !(",text_join(prior_dev," || "),")") in
-            concat(o,"if ",condition," then let timer=deadline_after(",text_int(item.timeout),") in let started=http_response_async(raw,function(web_handle_buffered),timer.value) in if started.ok then started.value else web_encode_at(",
+            concat(o,"if ",condition," then let timer=deadline_after(",text_int(item.timeout),") in let started=http_response_async(raw,function(web_handle_buffered),timer.value) in if started.ok then started.value else web_encode_reply(",
               gen_policy(site,"web_reply(503,\"Async capacity unavailable\",\"text/plain; charset=utf-8\")"),",head,request.stamp) else "), i+1) yield o in
     let with_buffered=if len(asyncs)>0 then push(errored,buffered) else errored in
     let observed=site.access_log || site.timing in
@@ -1427,7 +1432,7 @@ private fn gen_server_code(borrow server:GenServer, borrow site:GenSite, borrow 
     let traced=if site.access_log then concat("web_trace(raw,",measured,",start.value,end.value)") else measured in
     let observed_code=if observed then concat("effect fn observed_handle(raw:Arr u8 n) -> Arr u8 _ = let start=monotonic_ns() in let wire=web_handle(raw) in let end=monotonic_ns() in ",traced,"\n") else text_empty() in
     let handle=concat("effect fn web_handle(raw: Arr u8 n) -> Arr u8 _ = let clock=time_unix_ms() in let request=web_request(raw,clock.value) in let head=str_equal(request.method,\"HEAD\") in ",
-      async_dispatch,guard,stream_dispatch,"web_encode_at(",dispatch,",head,request.stamp)") in
+      async_dispatch,guard,stream_dispatch,if observed then "web_encode_reply(" else "web_respond_at(",dispatch,",head,request.stamp)") in
     let events=if len(common.apis.realtime)>0 then concat("let events=events_configure(",text_int(site.realtime.channels),",",text_int(site.realtime.history),",",text_int(site.realtime.payload),") in check events.ok in ") else text_empty() in
     let startup=if len(site.startup)>0 then concat("let startup=",site.startup,"() in check startup.ok in ") else text_empty() in
     let main=concat(observed_code,"effect fn main(port: i64{port>0,port<65536}) -> i64 = let configured=http_server_options(",text_int(site.grace),",true) in check configured.ok in ",

@@ -58,7 +58,7 @@
       "dependency_paths": {},
       "name": "neo-web-security",
       "path": "../neo-libs/web-security",
-      "sha256": "e63ad2479b644a28b600f105390b53b6ebfa5f91de0758f70f335bd4cd3dedc5",
+      "sha256": "b1918dc389f6c3d86e3877149e0aefa87856ba43e54c50e6122b67df129ecc6e",
       "version": "0.1.0"
     },
     "web@0.3.0": {

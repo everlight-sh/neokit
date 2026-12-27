@@ -339,6 +339,16 @@
     "handles": [
       "dev",
       "build"
+    ],
+    "opt-level": 0,
+    "files": [
+      "cli",
+      "client",
+      "src",
+      "starter",
+      "docs",
+      "README.md",
+      "LICENSE"
     ]
   },
   "dependencies": {
