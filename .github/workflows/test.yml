@@ -4,20 +4,26 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  # The released Neo the native jobs install, and the SHA-256 of each platform
-  # bundle as the release's SHA256SUMS lists them. Change them together, here only.
+  # The released Neo that builds the one the tests use, and the SHA-256 of each
+  # platform bundle as the release's SHA256SUMS lists them. Change them together,
+  # here only.
   NEO_VERSION: '0.2.28'
   NEO_SHA256SUMS: |
     77304aae5e9040c16c3b481bf166d5d5cb5b61996fccd84b2ca9e7bfe376a288  neo-0.2.28-linux-x86_64.tar.gz
     5d232ff677596fb33e0eb9a05b8e0829736ba3c599e1b701c88e3ae1912d533c  neo-0.2.28-linux-arm64.tar.gz
     75fb76641a594678c6a1a631c852247c6bc86a2d907efc6293ff515232282aea  neo-0.2.28-darwin-arm64.tar.gz
-  # neo.lock pins the neo-libs packages by content; this tag holds those bytes.
-  NEO_LIBS_REF: v0.1.1
+  # The Neo under test, which has what no release has yet (extensions,
+  # std:process_slot), and the db extension the starter's test uses.
+  NEO_REF: 34a62835eb2b1276981ed967030f92422c141ed8
+  DB_REF: c9ffbfde8ba5a7aad84a8d053a0fe4c9f29e7c06
+  # neo.lock pins the neo-libs packages by content; this commit holds those bytes.
+  NEO_LIBS_REF: 039a9ad6608e039799af941f4617da56b7425907
 
 jobs:
   unit:
@@ -34,7 +40,7 @@ jobs:
         run: bun test ./client
 
   native:
-    # ./neokit test with the released Neo: the CLI's unit and golden tests, the
+    # ./neokit test with Neo at NEO_REF: the CLI's unit and golden tests, the
     # Bun suites and the native query-builder test. On Linux x86-64 also the
     # extended suites and the PostgreSQL suites in a private cluster: the image's
     # PostgreSQL 16 is in /usr/lib/postgresql/16/bin (its service stays
@@ -60,7 +66,7 @@ jobs:
     timeout-minutes: ${{ matrix.timeout }}
     defaults:
       run:
-        # neo.toml's path dependencies are ../neo-libs/*, so both repositories
+        # neo.toml's path dependencies are ../neo-libs/*, so the repositories
         # are checked out side by side.
         working-directory: neokit
     steps:
@@ -72,7 +78,23 @@ jobs:
           repository: everlight-sh/neo-libs
           ref: ${{ env.NEO_LIBS_REF }}
           path: neo-libs
-      - name: Install Neo
+      - uses: actions/checkout@v4
+        with:
+          repository: everlight-sh/neo
+          ref: ${{ env.NEO_REF }}
+          path: neo
+      - uses: actions/checkout@v4
+        with:
+          repository: everlight-sh/zetadb
+          ref: ${{ env.DB_REF }}
+          path: db
+      - name: Install native build tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld binutils libvips-tools
+      - name: Install libvips (macOS)
+        if: runner.os == 'macOS'
+        run: brew install vips
+      - name: Install the released Neo and build Neo with it
         env:
           NEO_PLATFORM: ${{ matrix.platform }}
         run: |
@@ -87,17 +109,13 @@ jobs:
           home="$RUNNER_TEMP/neo-$NEO_VERSION"
           [ "$(cat "$home/VERSION")" = "$NEO_VERSION" ] || { echo "$name does not hold Neo $NEO_VERSION" >&2; exit 1; }
           [ "$(cat "$home/PLATFORM")" = "$NEO_PLATFORM" ] || { echo "$name is not for $NEO_PLATFORM" >&2; exit 1; }
-          "$home/neo" version
-          echo "NEO_HOME=$home" >> "$GITHUB_ENV"
+          if [ "$NEO_PLATFORM" = darwin-arm64 ]; then SDKROOT=$(xcrun --sdk macosx --show-sdk-path); export SDKROOT; fi
+          "$GITHUB_WORKSPACE/neo/compiler/bootstrap.sh" --seed "$home/bin/neoc"
+          "$GITHUB_WORKSPACE/neo/neo" version
+          echo "NEO_HOME=$GITHUB_WORKSPACE/neo" >> "$GITHUB_ENV"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.13'
-      - name: Install native build tools (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld binutils libvips-tools
-      - name: Install libvips (macOS)
-        if: runner.os == 'macOS'
-        run: brew install vips
       - run: bun install --frozen-lockfile
       - name: ./neokit test ${{ matrix.suites }}
         run: ./neokit test ${{ matrix.suites }}
