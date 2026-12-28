@@ -1,0 +1,51 @@
+; `neo init --web`: the starter application (starter/), which depends on the
+; web and db extensions by version, so no path to them is written anywhere.
+import "std:option"
+import "std:result"
+import "std:io"
+import "host.neo"
+import "scaffold.neo"
+
+; A package name from a directory's: lower case letters, digits and dashes.
+fn str_package(borrow name:Arr u8 _) -> Arr u8 _
+  = let made=arr(i in 0..len(name)) let b=str_byte(name,i) in
+      u8(if b>=65 && b<=90 then b+32 else if b>=97 && b<=122 || b>=48 && b<=57 then b else 45) in
+    if len(made)==0 || !(str_byte(made,0)>=97 && str_byte(made,0)<=122) then concat("app-",made) else made
+; <home>/web/<version>/web is this extension; <home>/db/current names db's.
+private effect(fs) fn str_db_version(borrow root:Arr u8 _) -> Result<Arr u8 _,Arr u8 _>
+  = let home=host_parent(host_parent(host_parent(root))) in
+    match host_read_text(host_join(home,"db/current")) {
+      Err(message) => Err::<Arr u8 _,Arr u8 _>("the starter needs the db extension; run neo add db"),
+      Ok(text) => Ok::<Arr u8 _,Arr u8 _>(text_strip(text)) }
+type StrNames = { name:Arr u8 _, package:Arr u8 _, web:Arr u8 _, db:Arr u8 _ }
+fn str_filled(borrow text:Arr u8 _, borrow names:StrNames) -> Arr u8 _
+  = text_replace(text_replace(text_replace(text_replace(text,"@NAME@",names.name),"@PACKAGE@",names.package),"@WEB@",names.web),"@DB@",names.db)
+private effect(fs,process) fn str_place(borrow source:Arr u8 _, borrow project:Arr u8 _, borrow path:Arr u8 _, borrow names:StrNames) -> Arr u8 _
+  = if !host_is_file(path) then text_empty() else
+    match host_relative_to(path,source) { Err(message) => message, Ok(relative) =>
+    match host_read_bytes(path) { Err(message) => message, Ok(bytes) =>
+      let target=host_join(project,if text_equal(relative,"gitignore") then ".gitignore" else relative) in
+      match host_mkdirs(host_parent(target)) { Err(message) => message, Ok(made) =>
+      match host_write_bytes(target,if text_starts(relative,"app/") || text_starts(relative,"public/") then bytes else str_filled(bytes,names)) {
+        Err(message) => message, Ok(count) => text_empty() } } } }
+; Creates the project at path (missing or empty) and locks it.
+effect(fs,env,process,time) fn str_init(borrow path:Arr u8 _, borrow root:Arr u8 _, borrow environment:Arr Arr u8 _ _,
+    borrow neo:Arr Arr u8 _ _) -> Result<Arr u8 _,Arr u8 _>
+  = let project=host_resolve(path)? in
+    let empty=scf_check_empty(project)? in
+    let web=scf_version(root)? in let db=str_db_version(root)? in
+    let made=host_mkdir(project,true,true)? in
+    let name=host_name(project) in
+    let names=StrNames { name=name, package=str_package(name), web=web, db=db } in
+    let source=host_join(root,"starter") in let files=host_rglob(source,"*") in
+    let failed=loop (err=text_empty(), i=0) while len(err)==0 && i<len(files)
+      next (str_place(source,project,text_word(files,i),names), i+1) yield err in
+    if len(failed)>0 then Err::<Arr u8 _,Arr u8 _>(failed) else
+    let command=push(push(push(neo,"pkg"),"lock"),project) in
+    let run=host_run_with(command,environment,text_empty(),text_empty()) in
+    if !run.ok then Err::<Arr u8 _,Arr u8 _>(run.error)
+    else if run.code!=0 then Err::<Arr u8 _,Arr u8 _>(text_strip(text_universal_newlines(run.errors)))
+    else Ok::<Arr u8 _,Arr u8 _>(project)
+fn str_created(borrow target:Arr u8 _, borrow cwd:Arr u8 _) -> Arr u8 _
+  = concat("Created ",target,"\n\n",if text_equal(target,cwd) then "" else concat("  cd ",target,"\n"),
+      "  neo dev      run it at http://127.0.0.1:8094 and rebuild on every change\n  neo build    make one server program")

@@ -1,0 +1,10 @@
+import "../store.neo"
+
+type LoginPage = { title:Arr u8 _, message:Arr u8 _ }
+fn login_message(problem:Arr u8 n) -> Arr u8 _
+  = if str_equal(problem,"wrong") then "That name and password do not match."
+    else if str_equal(problem,"taken") then "That name is taken. Choose another, or sign in."
+    else if str_equal(problem,"short") then "Use a name of 1 to 40 characters and a password of at least 8."
+    else if str_equal(problem,"often") then "Too many attempts. Wait a minute and try again." else ""
+fn login_page(request:WebRequest) -> LoginPage
+  = LoginPage { title="Sign in",message=login_message(web_query_get(request.query,"problem").value) }

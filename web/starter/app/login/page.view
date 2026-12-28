@@ -1,0 +1,8 @@
+@props(title:text, message:text)
+<h1>{{ title }}</h1>
+{% if message %}<p role="alert">{{ message }}</p>{% endif %}
+<form class="login" method="post" action="/login/check">
+  <label>Name <input name="name" maxlength="40" autocomplete="username" required autofocus></label>
+  <label>Password <input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+  <p><button name="action" value="enter">Sign in</button> <button name="action" value="create">Create an account</button></p>
+</form>

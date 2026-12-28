@@ -1,0 +1,3 @@
+loader = "notes_page"
+guard = "signed_in"
+client = true

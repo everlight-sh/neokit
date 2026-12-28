@@ -1,0 +1,57 @@
+; Everything the application saves: accounts and notes, in one database.
+import "pkg:web"
+import "pkg:web/auth"
+import "pkg:web/realtime"
+import "pkg:db"
+import "std:random"
+import "std:base64"
+import "std:fs"
+
+effect(env) fn app_folder() -> Arr u8 _
+  = let set=web_setting("DATA_DIR") in if set.present && len(set.value)>0 then set.value else "data"
+effect(env) fn app_file(name:Arr u8 n) -> Arr u8 _ = concat(app_folder(),"/",name)
+effect(env) fn app_db() -> Db = db(app_file("db"))
+
+; ---- sessions
+
+; Signs the session cookies. The first start makes the file.
+effect fn app_key() -> Arr u8 _ = web_secret(app_file("session.key"))
+effect fn app_session(request:WebRequest) -> WebSession
+  = let folder=app_folder() in web_session(request,concat(folder,"/session.key"),concat(folder,"/sessions"))
+; The address people use: NEO_WEB_ORIGIN, or the one in this request.
+effect(env) fn app_origin(request:WebRequest) -> Arr u8 _
+  = let set=web_setting("ORIGIN") in if set.present then set.value else concat("http://",web_request_header(request,"host"))
+effect(env) fn app_secure(request:WebRequest) -> bool = str_starts(app_origin(request),"https://")
+
+; ---- accounts
+
+effect fn app_account_exists(name:Arr u8 _) -> bool = db_get(app_db(),"accounts",name).status==0
+effect fn app_account_create(name:Arr u8 _,password:Arr u8 _) -> bool
+  = let hash=web_password_hash(password,600000) in if !hash.ok then false else
+    db_put(app_db(),"accounts",name,json_parse(concat("{\"password\":",json_quote(hash.value),"}")).value).status==0
+effect fn app_password_right(name:Arr u8 _,password:Arr u8 _) -> bool
+  = let account=db_get(app_db(),"accounts",name) in
+    account.status==0 && web_password_verify(password,db_text(account.document,"password"))
+
+; ---- notes
+
+type Note = { id:Arr u8 _, author:Arr u8 _, text:Arr u8 _, mine:bool }
+; Records come back in key order, so a key that counts down puts new notes first.
+effect(process) fn note_key(now:i64) -> Arr u8 _
+  = concat(int_text(9000000000000-now),"-",base64url_encode(random_bytes(6).value))
+effect fn note_add(author:Arr u8 _,text:Arr u8 _,now:i64) -> bool
+  = db_put(app_db(),"notes",note_key(now),
+      json_parse(concat("{\"author\":",json_quote(author),",\"text\":",json_quote(text),"}")).value).status==0
+effect fn note_remove(author:Arr u8 _,id:Arr u8 _) -> bool
+  = let note=db_get(app_db(),"notes",id) in
+    if note.status!=0 || !str_equal(db_text(note.document,"author"),author) then false else
+    db_delete(app_db(),"notes",id).status==0
+; The newest hundred notes.
+effect fn notes_for(reader:Arr u8 _) -> Arr Note _
+  = let records=db_list(app_db(),"notes","",100).records in
+    arr(i in 0..len(records)) let note=records[i].document in let author=db_text(note,"author") in
+      Note { id=records[i].key,author=author,text=db_text(note,"text"),mine=str_equal(author,reader) }
+
+; Open pages listen to this channel (app/live) and refresh their notes.
+effect(process) fn notes_channel() -> EventChannel = web_channel("notes")
+effect(time,process) fn notes_changed() -> IntResult = web_publish(notes_channel(),"change","{}")

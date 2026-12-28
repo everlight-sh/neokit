@@ -1,0 +1,6 @@
+import "std:io"
+
+; A framework or application setting from the environment: NEO_WEB_name, or
+; NEOKIT_name, its name before the framework became Neo's web extension.
+effect(env) fn web_setting(name:Arr u8 n) -> OptionBytes
+  = let named=env_get(concat("NEO_WEB_",name)) in if named.present then named else env_get(concat("NEOKIT_",name))

@@ -1,0 +1,26 @@
+import "cache.neo"
+import "std:https_client"
+import "std:debug"
+import "std:io"
+
+; Separate native worker: the HTTP server continues serving stale public pages.
+; The token authorizes refreshes only, never private data or other hostnames.
+effect fn main()->unit
+  = let cache=neokit_cache() in let token=web_setting("REVALIDATE_TOKEN").value in check len(token)>=32 in
+    let configured=web_setting("REVALIDATE_HOST") in let host=if configured.present then configured.value else "127.0.0.1" in
+    let configured=web_setting("REVALIDATE_PORT") in let port=if configured.present then int_parse(configured.value).value else 8094 in check port>0 && port<65536 in
+    ; Every 300 rounds of 200 ms, about once a minute, expired entries are swept.
+    loop(round=0) while round>=0 next(
+      let swept=if round!=0 then 0 else let clock=time_unix_ms() in if clock.ok then web_cache_sweep(cache,clock.value).value else 0 in
+      let jobs=web_cache_dequeue(cache) in
+      let processed=if !jobs.ok then 0 else loop(at=0,count=0) while at<len(jobs.value) next(
+        let line=str_find(str_slice(jobs.value,at,len(jobs.value)),"\n") in if line.present then at+line.value+1 else len(jobs.value),
+        let line=str_find(str_slice(jobs.value,at,len(jobs.value)),"\n") in let path=str_slice(jobs.value,at,if line.present then at+line.value else len(jobs.value)) in
+        ; "PATH fragment" renders the fragment of a page, which is cached apart.
+        let size=len(path) in let fragment=size>9 && str_equal(str_slice(path,size-9,size)," fragment") in let target=if fragment then str_slice(path,0,size-9) else path in
+        let headers=arr(i in 0..2) if i==0 then HttpHeader {name="X-NeoKit-Revalidate",value=token} else HttpHeader {name="X-Web-Fragment",value=if fragment then "1" else "0"} in
+        let response=using arena=new_arena(4) in let result=http_send_headers(arena,http_client(host,port),"GET",target,"",10000,8388608,headers) in let closed=http_client_close(result.client) in result.response in
+        let reported=if response.ok && response.status==200 then int_ok(0) else
+          print_error(concat("revalidate ",path," failed: ",if response.ok then concat("status ",int_text(response.status)) else response.error.message,"\n")) in
+        count+(if response.ok && response.status==200 then 1 else 0)) yield count in
+      let slept=sleep_ms(200) in (round+1)%300) yield noop()

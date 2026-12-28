@@ -1,0 +1,57 @@
+import "pkg:web-security"
+import "std:base64"
+import "std:fs"
+import "std:hash"
+import "std:io"
+import "std:process_slot"
+import "std:random"
+import "std:sha256"
+import "std:time"
+
+; What a process keeps between requests: the key, and the signed-in sessions
+; whose signature it has checked, 64 at most. last is where the latest one is.
+private type WebSeen = { token:Arr u8 _,directory:Arr u8 _,file:Arr u8 _,session:WebSession,request:i64,at:i64 }
+private type WebAuth = { path:Arr u8 _,value:Arr u8 _,seen:Arr WebSeen _,last:i64 }
+private fn web_unseen() -> WebSeen = WebSeen { token="",directory="",file="",session=web_session_none(),request=0,at=0 }
+private effect(fs,process,unsafe) fn web_auth(path:Arr u8 _) -> WebAuth
+  = let kept=if process_slot_filled(2) then process_slot_take::<WebAuth>(2) else WebAuth { path="",value="",seen=arr(i in 0..0) web_unseen(),last=0 } in
+    if len(kept.value)>0 && str_equal(kept.path,path) then kept else
+    WebAuth { path=path,value=web_secret_file(path),seen=arr(i in 0..0) web_unseen(),last=0 }
+
+; A random key in a file that only this user can read, made the first time.
+; A process reads the file once, so a changed key needs a restart. Empty when
+; the file can be neither read nor made: signatures with it are refused.
+effect(fs,process,unsafe) fn web_secret(path:Arr u8 _) -> Arr u8 _
+  = let auth=web_auth(path) in let value=auth.value in let put=process_slot_put(2,auth) in value
+private effect(fs,process) fn web_secret_file(path:Arr u8 _) -> Arr u8 _
+  = let saved=fs_read(path) in if saved.ok then str_trim(saved.value) else if saved.error.code!=2 then "" else
+    let random=random_bytes(32) in if !random.ok then "" else let made=base64url_encode(random.value) in
+    if fs_atomic_replace_mode(path,made,384).ok then made else ""
+
+; The session of a request, signed with the key in the file secret and not
+; revoked in directory:
+;   let session=web_session(request,"data/session.key","data/sessions") in ...
+; It says what web_session_read says. A process checks a cookie's signature
+; once, and whether the session has expired each time. Whether it was revoked is
+; read from the disk again for every request, but only once in it, so a page's
+; guard and its loader can both ask.
+effect(fs,time,process,unsafe) fn web_session(request:WebRequest,secret:Arr u8 _,directory:Arr u8 _) -> WebSession
+  = let token=web_cookie(request,"neokit_session").value in if len(token)==0 || len(token)>2048 || !io_path_valid(directory) then web_session_none() else
+    let auth=web_auth(secret) in let number=process_request() in let now=monotonic_ms().value in let last=auth.last in
+    let latest=if last>=0 && last<len(auth.seen) then auth.seen[last] else web_unseen() in
+    if number!=0 && latest.request==number && now-latest.at<1000 && str_equal(token,latest.token) && str_equal(directory,latest.directory) then
+      let session=latest.session in let put=process_slot_put(2,auth) in session else
+    let place=bit_and(hash_bytes(token,81985529,2309737967),63) in
+    let known=if place>=0 && place<len(auth.seen) then auth.seen[place] else web_unseen() in
+    ; In constant time: another visitor's cookie may be the one that is kept.
+    let same=crypto_equal(token,known.token) && str_equal(directory,known.directory) in
+    let session=if same then (if request.stamp>0 && request.stamp<known.session.expires then known.session else web_session_none())
+      else web_session_verify(token,auth.value,request.stamp) in
+    if !session.authenticated then let put=process_slot_put(2,auth) in session else
+    let file=if same then known.file else web_session_file(session,directory) in
+    let current=web_session_unrevoked(session,file) in
+    if !current.authenticated then let put=process_slot_put(2,auth) in current else
+    let path=auth.path in let value=auth.value in let held=auth.seen in
+    let seen=if len(held)==0 then arr(i in 0..64) web_unseen() else held in check place>=0 && place<len(seen) in
+    let put=process_slot_put(2,WebAuth { path=path,value=value,last=place,
+      seen=set(seen,place,WebSeen { token=token,directory=directory,file=file,session=session,request=number,at=now }) }) in current

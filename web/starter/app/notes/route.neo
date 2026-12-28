@@ -1,0 +1,11 @@
+import "../store.neo"
+
+effect fn notes_change(request:WebRequest) -> WebResponse
+  = let session=app_session(request) in
+    if !session.authenticated then web_redirect("/login",303) else
+    if !web_csrf(request,session,app_origin(request)) then web_reply(403,"This form has expired. Reload the page.","text/plain") else
+    let text=web_required(web_form(request,"text"),1,500) in
+    let saved=if str_equal(web_form(request,"action").value,"remove") then note_remove(session.subject,web_form(request,"id").value)
+      else text.ok && note_add(session.subject,text.value,request.stamp) in
+    if !saved then web_reply(422,"The note could not be saved.","text/plain") else
+    let told=notes_changed() in web_redirect("/",303)

@@ -1,0 +1,9 @@
+import "store.neo"
+
+; Runs once, before the server answers its first request. The server has a
+; worker process for each CPU core, and db_share lets them use one database.
+; Without it one process would have the database: then start one worker, with
+; http_workers(1) from std:http_workers.
+effect fn app_start() -> IntResult
+  = let folder=fs_mkdir(app_folder()) in
+    if len(app_key())==0 then int_error(5,"data/session.key cannot be read or made",0) else db_share(app_db())

@@ -1,0 +1,15 @@
+:root { font-family: system-ui, sans-serif; line-height: 1.5; color-scheme: light dark; }
+body { margin: 0; }
+main { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; outline: none; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+input, button { font: inherit; padding: .5rem .75rem; border: 1px solid #8888; border-radius: .5rem; }
+button { cursor: pointer; }
+.add { display: flex; flex-wrap: wrap; gap: .5rem; }
+.add input[name=text] { flex: 1; min-width: 12rem; }
+.add output { flex-basis: 100%; min-height: 1.5em; font-size: .9rem; }
+.login label { display: grid; gap: .25rem; margin: 1rem 0; }
+ul { list-style: none; padding: 0; }
+li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid #8884; }
+li p { overflow-wrap: anywhere; }
+small { display: block; opacity: .7; }
+[role=alert] { color: #c33; }

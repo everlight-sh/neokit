@@ -1,0 +1,14 @@
+import "../../store.neo"
+
+effect fn login_check(request:WebRequest) -> WebResponse
+  = if !web_same_origin(request,app_origin(request)) then web_reply(403,"This form came from another address.","text/plain") else
+    if !web_rate_limit_client(request,app_file("attempts"),request.stamp,10,60000) then web_redirect("/login?problem=often",303) else
+    let name=web_required(web_form(request,"name"),1,40) in let password=web_form(request,"password").value in
+    if !name.ok || len(password)<8 || len(password)>1024 then web_redirect("/login?problem=short",303) else
+    let create=str_equal(web_form(request,"action").value,"create") in
+    if create && app_account_exists(name.value) then web_redirect("/login?problem=taken",303) else
+    let right=if create then app_account_create(name.value,password) else app_password_right(name.value,password) in
+    if !right then web_redirect("/login?problem=wrong",303) else
+    let week=604800 in let token=web_session_create(name.value,app_key(),request.stamp,week*1000) in
+    if !token.ok then web_reply(503,"Signing in is unavailable.","text/plain") else
+      web_session_cookie(web_redirect("/",303),token.value,week,app_secure(request))
