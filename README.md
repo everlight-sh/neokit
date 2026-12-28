@@ -1,19 +1,34 @@
 # web
 
-Neo's web framework, called NeoKit until 0.1. This branch is version 0.3, the
-`web` extension of the coming Neo 0.3.0: `neo add web` or `neo init --web app`
-will install it, then `neo dev` and `neo build` run and build the site. Until
-that Neo is published, use the [NeoKit 0.1.0-alpha.3 release](docs/alpha-release.md)
-with Neo 0.2.28, or this source with a Neo built from its `main` branch.
-Settings are named `NEO_WEB_…`; their old `NEOKIT_…` names still work.
-
-HTML-first applications with native Neo SSR, static export, typed templates and optional browser modules. `neoc` compiles the deployed server; it never starts Bun, Node, a database subprocess or a JS engine. Build tools run on the developer machine. This is an independent framework, with the supported profiles and remaining gaps below.
+Neo's web framework, called NeoKit until 0.1: pages rendered by native Neo,
+static export, checked templates, sign-in, live updates and optional browser
+modules, in one server program. The deployed server never starts Bun, Node, a
+JavaScript engine or a database process.
 
 ## Start
 
-The [alpha release guide](docs/alpha-release.md) covers installation, the standalone starter, and HTTPS deployment of Meridian. Maintainers can create the source SDK with `./neokit release --neo-archive neo-0.2.28.tar.gz --neo-sha256 "$NEO_SHA256" --out build/neokit-0.1.0-alpha.3.tar.gz`, using the multi-platform Neo 0.2.28 release archive.
+It is an extension of [Neo](https://github.com/everlight-sh/neo) 0.3.0 or newer:
 
-The `neokit` command is a small POSIX sh launcher for NeoKit's native CLI, which is written in Neo (`cli/`). Its first run builds the CLI with Neo and caches the executable under `${XDG_CACHE_HOME:-~/.cache}/neokit/cli`, keyed by the CLI sources and the toolchain, so later runs start it directly. NeoKit needs native Neo 0.2.28 or newer, Bun and Clang/LLVM: Bun bundles browser modules, and Neo uses LLVM to build the CLI and the server. Image variants also need libvips (`vips` and `vipsheader`). Neo compiles its runtime once and caches it under `~/.cache/neo`, so only the first build on a machine pays for it. Use the bundled SDK or set `NEO_HOME` to an installed native Neo toolchain when developing from a checkout. Keep `neo-libs` beside the NeoKit checkout. Dependencies are source packages pinned by `neo.lock`.
+```sh
+neo init --web notes      # an application with sign-in, stored notes and a live page
+cd notes
+neo dev                   # http://127.0.0.1:8094, rebuilt on every change
+neo build                 # one server program: .web/build/server
+```
+
+`neo add web` adds it to an existing project. Neo needs Clang and a linker, and
+installing the extension needs git. Bun is needed only to bundle an
+application's own browser code or for Tailwind, and libvips (`vips` and
+`vipsheader`) only for image variants. Settings are named `NEO_WEB_…`; their old
+`NEOKIT_…` names still work. The older [0.1 alpha SDK](docs/alpha-release.md)
+works with Neo 0.2.28.
+
+## Working on the framework
+
+In a checkout with `neo-libs` beside it, `./neokit` runs the same commands on
+the framework's own examples. It builds the command line (`cli/`) with Neo on
+first use and keeps it in `${XDG_CACHE_HOME:-~/.cache}/neokit/cli`. `NEO_HOME`
+selects the Neo; the dependencies are source packages pinned by `neo.lock`.
 
 ```sh
 bun install --frozen-lockfile
@@ -89,7 +104,7 @@ csp="default-src 'self'; img-src 'self' https://cdn.example"
 
 A response that sets its own `Content-Security-Policy` keeps it. Streamed responses get the site policy too: async pages (`web_stream_page`), other `stream=true` handlers and event streams return a head Neo wrote, and the server replaces Neo's default policy in it, or adds the site policy to a head without one (Neo writes none for event streams). A stream's own policy, `Content-Security-Policy-Report-Only` and the body are left as they are. The 504 and 503 replies Neo's runtime writes when an async page or API misses its deadline or fails before replying still carry Neo's default. Exports write the policy to `_headers`, which Netlify and Cloudflare Pages apply.
 
-A buffered `route.toml` can allow cross-origin requests with `cors=["https://app.example"]` or `cors="*"`, optional `cors_headers=["content-type","authorization"]` and `cors_credentials=true` (not with `*`). NeoKit answers the OPTIONS preflight and adds `Vary: Origin`. Typed actions need `csrf=false` and their own authentication before they can be cross-origin.
+A buffered `route.toml` can allow cross-origin requests with `cors=["https://app.example"]` or `cors="*"`, optional `cors_headers=["content-type","authorization"]` and `cors_credentials=true` (not with `*`). The framework answers the OPTIONS preflight and adds `Vary: Origin`. Typed actions need `csrf=false` and their own authentication before they can be cross-origin.
 
 Endpoints return `WebResponse`; `methods=["POST","PATCH","DELETE","OPTIONS"]` explicitly selects methods. GET automatically permits HEAD, and mismatches return 405 with Allow. Helpers provide status codes, safe response headers, relative redirects, URLencoded forms, cookies and multipart parsing. Native request framing accepts Content-Length or chunked bodies and answers conflicting framing with 400, headers over 16 KiB with 431 and input over about 16 MiB with 413. Each worker serves up to `NEO_HTTP_CONNECTIONS` connections (1,024 by default) and answers more with 503 and `Retry-After`. Slow clients are disconnected: headers must arrive within `NEO_HTTP_HEADER_TIMEOUT_MS` of the first byte (10 s, then 408), and the server waits at most `NEO_HTTP_BODY_TIMEOUT_MS` between body reads (30 s), `NEO_HTTP_IDLE_TIMEOUT_MS` between keep-alive requests (60 s) and `NEO_HTTP_WRITE_TIMEOUT_MS` between response writes (30 s). A value of 0 disables that timeout. Multipart upload handling is buffered and bounded, rather than a direct-to-storage streaming upload.
 
@@ -136,7 +151,7 @@ Its Neo handler receives `(request:WebRequest,input:SaveItem)`. Generated code p
 
 ## Authentication and databases
 
-Scaffolded applications can import the public modules directly: `pkg:neokit/auth`, `pkg:neokit/database`, `pkg:neokit/cache`, `pkg:neokit/stream` and `pkg:neokit/oauth`. They resolve through the application lockfile, including transitive library dependencies.
+Scaffolded applications can import the public modules directly: `pkg:web/auth`, `pkg:web/database`, `pkg:web/cache`, `pkg:web/stream` and `pkg:web/oauth`. They resolve through the application lockfile, including transitive library dependencies.
 
 `examples/dashboard` is a functioning task app with login/logout, signed sessions, CSRF checks, per-user reads and CRUD, progressive forms, JSON APIs and restart persistence. Password verification uses the reusable native PBKDF2-HMAC-SHA256 library with a 600,000-round minimum. Session cookies are HttpOnly, SameSite=Lax and Secure for an HTTPS origin. Logout revokes all of that user's sessions, on every device and including copied cookies; revocation times live in `$NEOKIT_DATA_DIR/sessions`. Login allows ten attempts a minute per client address, with an account-wide ceiling of thirty. Behind a reverse proxy, set `NEO_TRUSTED_PROXIES` to the proxy's addresses so the limit applies to the forwarded client rather than the proxy.
 
@@ -221,8 +236,8 @@ Compared with Next.js and Astro, these are not implemented: Markdown/MDX content
 
 ## Reusable foundations and performance
 
-Common functionality was added below NeoKit first: Neo standard-library HTTP server parsing/headers/forms/cookies/routing, shared transport types, chunked input, typed action input, prepared HMAC/PBKDF2 and request logging. `neo-libs` owns independently reusable web-security, web-cache, document-store, postgres, jwt and oauth2 packages. NeoKit composes these libraries rather than implementing private copies.
+Common functionality was added below the framework first: Neo standard-library HTTP server parsing/headers/forms/cookies/routing, shared transport types, chunked input, typed action input, prepared HMAC/PBKDF2 and request logging. `neo-libs` owns independently reusable web-security, web-cache, document-store, postgres, jwt and oauth2 packages. The framework composes these libraries rather than implementing private copies.
 
-Benchmark scripts and results live in the separate `neokit-bench` repository. They compare production NeoKit builds with Next.js and Astro on uncached and authenticated SSR, durable mutations, realtime delivery, large lists, async rendering and build speed, and keep raw samples and the exact versions measured. They describe those builds on that hardware, not frameworks in general.
+Benchmark scripts and results live in the separate `neokit-bench` repository. They compare production builds of this framework with Next.js and Astro on uncached and authenticated SSR, durable mutations, realtime delivery, large lists, async rendering and build speed, and keep raw samples and the exact versions measured. They describe those builds on that hardware, not frameworks in general.
 
 Large-list rendering uses a [shared windowed renderer and inert native page data](docs/windowed-lists.md). The 10,000-record browser fixture keeps a bounded DOM, preserves focused drafts, and includes an explicit full-DOM diagnostic.

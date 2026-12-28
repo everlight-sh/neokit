@@ -1,7 +1,7 @@
 # Native example charts and timing
 
 `src/charts.neo` provides small, server-rendered charts as `WebHtml`. Import it
-from a NeoKit application, as `examples/saas/model.neo` does. Chart styles live in
+from an application, as `examples/saas/model.neo` does. Chart styles live in
 that example's `styles/site.css`; the helper emits semantic HTML and SVG, without
 a CSS or JavaScript dependency.
 
@@ -20,10 +20,10 @@ without that module.
 Dynamic strings are flattened by Neo's `std:strings` function
 `str_concat_parts(parts)`. It accepts an array of byte strings, preserves their
 bytes (including UTF-8 and NUL), allocates the result once and copies each part
-in order. It is available to other Neo applications independently of NeoKit.
+in order. It is available to other Neo applications independently of the framework.
 
 `[server] timing=true` enables Neo's `std:http_observability` helper
-`web_server_timing(wire, started, ended)` around NeoKit's buffered handler.
+`web_server_timing(wire, started, ended)` around the framework's buffered handler.
 Inputs are monotonic nanoseconds; the emitted `render` duration is milliseconds
 with three decimal places. Invalid/reversed timestamps clamp to zero. The helper
 preserves the response body and does not decorate an empty async placeholder.

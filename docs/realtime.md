@@ -1,6 +1,6 @@
 # Realtime channels
 
-NeoKit serves the initial page with native SSR, then sends named JSON events
+The framework serves the initial page with native SSR, then sends named JSON events
 over one Server-Sent Events connection. There is no Redis, broker process,
 browser framework requirement or server JavaScript engine.
 
@@ -17,7 +17,7 @@ realtime=true
 The handler returns streaming wire bytes, as with other custom stream handlers:
 
 ```neo
-import "pkg:neokit/realtime"
+import "pkg:web/realtime"
 effect fn workspace_events(request:WebRequest)->Arr u8 _
   = web_subscribe(request,web_channel("workspace"))
 ```
@@ -58,7 +58,7 @@ from a cooperative task or report the failure.
 ## Subscribe in the browser
 
 Import `subscribe` from `client/realtime.js`, or use `context.subscribe` inside a
-normal NeoKit widget. The widget context closes its subscriptions on disposal:
+normal widget. The widget context closes its subscriptions on disposal:
 
 ```javascript
 export function mount(element, context) {
@@ -151,7 +151,7 @@ does not accumulate an unbounded per-subscriber history. It can instead need a
 snapshot reset after falling behind. Proxy buffering must remain disabled;
 the endpoint sets `X-Accel-Buffering: no` and `Cache-Control: no-store`.
 
-The server-only primitives are reusable independently of NeoKit:
+The server-only primitives are reusable independently of the framework:
 `std:events` provides configuration, named channels, publication, deduplication
 keys and bounded reads; `std:sse` provides encoding/decoding; `std:http_async`
 provides byte-oriented recurring responses, retained scalar state, prepared

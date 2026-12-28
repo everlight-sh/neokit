@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- The SDK and CI now use Neo 0.2.28.
+The framework is now `web`, an extension of Neo 0.3.0, installed with `neo init --web` or `neo add web`.
+
+- `neo init --web` makes a small application with sign-in, notes stored in the `db` extension and a page that stays current in every open browser. `neo dev` and `neo build` run and build it.
+- The standard browser code comes ready-made, so Bun is needed only for an application's own browser modules and for Tailwind.
+- Settings are named `NEO_WEB_…`; the `NEOKIT_…` names still work. A project of its own builds into `.web/build`, no longer `.neokit/build`.
+- `data-web-live` keeps an element of a page current from an event feed. `web_secret` makes and reads a random key file, and `web_session` checks a cookie's signature once per process.
+- Replies that are ready go to the server without a copy, and a save can wait for a disk sync it shares with others.
 - `neokit build` refuses a guarded page with a `cache_ttl`. Cached pages are public, so the first visitor's page was served to everyone after.
 - Templates: a loop variable keeps its type inside its own loop only. A name used again after or in another loop was checked with the wrong type, so its use in a link or other attribute could be allowed or refused by mistake.
 - Templates: an unterminated tag, comment or element is now an error. A script after `&#` or a stray `&` in the text is seen, and gets the same checks as any other.

@@ -7,7 +7,7 @@ mutation, preserves the scroll anchor across model changes, and reuses mounted
 nodes through `keyedList`. Offscreen rows are recreated from model-owned state.
 
 ```js
-import {windowedList} from '/path/to/neokit/client/windowed.js';
+import {windowedList} from '/path/to/web/client/windowed.js';
 const list=windowedList(container,{
   viewport, rowHeight:64, overscan:6,
   key:item=>item.id,
