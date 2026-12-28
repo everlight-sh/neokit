@@ -13,5 +13,6 @@ build/
 **/.env.*
 !**/.env.example
 data/
+.web/
 .neokit/
 reports/

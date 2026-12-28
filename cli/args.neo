@@ -469,7 +469,7 @@ private fn cmd_args(borrow command:Arr u8 _, borrow spec:CmdSpec, borrow run:Cmd
   = let default_app=host_join(root,"examples/studio") in
     let project=if web then cwd else default_app in
     let own=!text_equal(project,default_app) in
-    let output=if own then host_join(project,".neokit/build") else host_join(root,"build/studio") in
+    let output=if own then host_join(project,".web/build") else host_join(root,"build/studio") in
     let exported=if own then host_sibling(project,"-export") else host_join(root,"build/export") in
     let out_default=if text_equal(command,"revalidate") then host_sibling(output,"-revalidation")
       else if text_equal(command,"migrate") then host_sibling(output,"-migrations") else output in

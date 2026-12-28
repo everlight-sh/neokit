@@ -2020,7 +2020,7 @@ exit 0
 --- stdout
 app=Path(ROOT/examples/blog)
 command='build'
-out=Path(ROOT/examples/blog/.neokit/build)
+out=Path(ROOT/examples/blog/.web/build)
 profile='release'
 --- stderr
 === ['serve'] COLUMNS=- cwd=app
@@ -2029,7 +2029,7 @@ exit 0
 app=Path(ROOT/examples/blog)
 command='serve'
 no_build=False
-out=Path(ROOT/examples/blog/.neokit/build)
+out=Path(ROOT/examples/blog/.web/build)
 port=8094
 profile='release'
 --- stderr
@@ -2038,7 +2038,7 @@ exit 0
 --- stdout
 app=Path(ROOT/examples/blog)
 command='dev'
-out=Path(ROOT/examples/blog/.neokit/build)
+out=Path(ROOT/examples/blog/.web/build)
 port=8094
 profile='dev'
 --- stderr
@@ -2048,7 +2048,7 @@ exit 0
 app=Path(ROOT/examples/blog)
 command='export'
 dest=Path(ROOT/examples/blog-export)
-out=Path(ROOT/examples/blog/.neokit/build)
+out=Path(ROOT/examples/blog/.web/build)
 profile='release'
 strict=False
 --- stderr
@@ -2084,7 +2084,7 @@ exit 0
 --- stdout
 app=Path(ROOT/examples/blog)
 command='revalidate'
-out=Path(ROOT/examples/blog/.neokit/build-revalidation)
+out=Path(ROOT/examples/blog/.web/build-revalidation)
 --- stderr
 === ['password'] COLUMNS=- cwd=app
 exit 0
@@ -2097,7 +2097,7 @@ exit 0
 app=Path(ROOT/examples/blog)
 build_only=False
 command='migrate'
-out=Path(ROOT/examples/blog/.neokit/build-migrations)
+out=Path(ROOT/examples/blog/.web/build-migrations)
 --- stderr
 === ['preview'] COLUMNS=- cwd=app
 exit 0
@@ -2803,7 +2803,7 @@ exit 0
 --- stdout
 app=Path(ROOT/examples/blog)
 command='revalidate'
-out=Path(ROOT/examples/blog/.neokit/build-revalidation)
+out=Path(ROOT/examples/blog/.web/build-revalidation)
 --- stderr
 === ['migrate'] COLUMNS=- cwd=studio
 exit 0
@@ -2819,7 +2819,7 @@ exit 0
 app=Path(elsewhere)
 command='export'
 dest=Path(ROOT/examples/blog-export)
-out=Path(ROOT/examples/blog/.neokit/build)
+out=Path(ROOT/examples/blog/.web/build)
 profile='release'
 strict=False
 --- stderr

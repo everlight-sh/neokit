@@ -12,12 +12,12 @@ fn error_of(borrow p:CmdParsed) -> Arr u8 _ = let lines=text_split(text_rstrip_c
 
 fn test_defaults_follow_the_working_directory() -> bool
   = let p=parsed("serve") in let q=parsed_in_root("serve") in
-    p.ok && same(p.args.command,"serve") && same(p.args.app,"/home/me/site") && same(p.args.out,"/home/me/site/.neokit/build")
+    p.ok && same(p.args.command,"serve") && same(p.args.app,"/home/me/site") && same(p.args.out,"/home/me/site/.web/build")
     && same(p.args.profile,"release") && p.args.port==8094 && !p.args.no_build
     && q.ok && same(q.args.app,"/srv/neokit/examples/studio") && same(q.args.out,"/srv/neokit/build/studio")
     && same(parsed("export").args.dest,"/home/me/site-export") && same(parsed_in_root("export").args.dest,"/srv/neokit/build/export")
     && same(parsed("dev").args.profile,"dev") && parsed("preview").args.port==8095 && same(parsed("preview").args.dir,"/home/me/site-export")
-    && same(parsed("revalidate").args.out,"/home/me/site/.neokit/build-revalidation")
+    && same(parsed("revalidate").args.out,"/home/me/site/.web/build-revalidation")
     && same(parsed_in_root("migrate").args.out,"/srv/neokit/build/studio-migrations")
 
 fn test_values() -> bool

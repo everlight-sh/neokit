@@ -155,7 +155,7 @@ async function checkArchive(archive: string) {
       }
       if (!page) throw new Error("Starter server did not listen");
       check(page.status === 200 && page.body.includes("<h1>Hello from NeoKit</h1>"), page.status);
-      const manifest = JSON.parse(readFileSync(join(moved, ".neokit/build/manifest.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync(join(moved, ".web/build/manifest.json"), "utf8"));
       const asset: string = manifest.assets["client.js"];
       check(page.body.includes(asset) && (await get(port, asset)).status === 200, asset);
     } finally {

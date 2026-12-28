@@ -2,8 +2,8 @@
 ok
 === plain
 Created BASE/apps/plain. Run ./neokit dev --app BASE/apps/plain
-  .gitignore 420 40 b040e35de5f77aafbfd07aa773c056d4ce87103e0d7afd615fec52d3689ef84d
-    | .neokit/
+  .gitignore 420 37 9ef97778e96e7ed74577c393f29f28e73d567ce313984b20d841a5d61b9ab04e
+    | .web/
     | .neo-build/
     | node_modules/
     | .env
@@ -43,8 +43,8 @@ Created BASE/apps/plain. Run ./neokit dev --app BASE/apps/plain
     | name="plain"
 === standalone
 Created BASE/apps/standalone. Run ./neokit dev from the project directory.
-  .gitignore 420 40 b040e35de5f77aafbfd07aa773c056d4ce87103e0d7afd615fec52d3689ef84d
-    | .neokit/
+  .gitignore 420 37 9ef97778e96e7ed74577c393f29f28e73d567ce313984b20d841a5d61b9ab04e
+    | .web/
     | .neo-build/
     | node_modules/
     | .env
@@ -150,8 +150,8 @@ Created BASE/apps/standalone. Run ./neokit dev from the project directory.
 Created BASE/apps/empty. Run ./neokit dev --app BASE/apps/empty
 === nested and quoted name
 Created BASE/apps/deep/er/my "app" é. Run ./neokit dev --app BASE/apps/deep/er/my "app" é
-  .gitignore 420 40 b040e35de5f77aafbfd07aa773c056d4ce87103e0d7afd615fec52d3689ef84d
-    | .neokit/
+  .gitignore 420 37 9ef97778e96e7ed74577c393f29f28e73d567ce313984b20d841a5d61b9ab04e
+    | .web/
     | .neo-build/
     | node_modules/
     | .env
@@ -197,8 +197,8 @@ error: [Errno 20] Not a directory: 'BASE/apps/file'
 error: Use a released SDK for standalone scaffolding, or build a release with --neo-archive and --neo-sha256
 === lock fails
 error: Command '['BASE/failing-neo/neo', 'pkg', 'lock', 'BASE/apps/failing']' returned non-zero exit status 3.
-  .gitignore 420 40 b040e35de5f77aafbfd07aa773c056d4ce87103e0d7afd615fec52d3689ef84d
-    | .neokit/
+  .gitignore 420 37 9ef97778e96e7ed74577c393f29f28e73d567ce313984b20d841a5d61b9ab04e
+    | .web/
     | .neo-build/
     | node_modules/
     | .env

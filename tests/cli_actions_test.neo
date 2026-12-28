@@ -12,7 +12,7 @@ fn typed(borrow fields:Arr u8 _) -> Arr u8 _ = adapter(concat("handler=\"h\"\nin
 
 fn head(csrf:bool) -> Arr u8 _
   = concat("effect fn Action_abc(request:WebRequest) -> WebResponse = ",
-      if csrf then "if !web_same_origin(request,env_get(\"NEOKIT_ORIGIN\").value) then web_reply(403,\"Invalid action origin\",\"text/plain\") else " else "",
+      if csrf then "if !web_same_origin(request,web_setting(\"ORIGIN\").value) then web_reply(403,\"Invalid action origin\",\"text/plain\") else " else "",
       "let input=web_input(request) in if !input.ok then web_status(web_json(\"{\\\"error\\\":\\\"Invalid request body\\\"}\"),400) else ")
 fn fields_check(borrow checks:Arr u8 _) -> Arr u8 _
   = concat("if !(",checks,") then web_status(web_json(\"{\\\"error\\\":\\\"Invalid action fields\\\"}\"),422) else ")

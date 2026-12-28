@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { Window } from 'happy-dom';
 import { start } from './runtime.js';
-import { current } from '../tools/client.ts';
+import {current,BUN} from '../tools/client.ts';
 
 async function until(check){for(let i=0;i<200;i++){if(check())return;await new Promise(resolve=>setTimeout(resolve,2));}throw new Error('DOM update did not finish');}
 
@@ -44,6 +44,6 @@ test('data-web-live refreshes its element on change events, joins bursts and clo
   }
 });
 
-test('the bundled standard client matches its sources (bun tools/client.ts updates it)',()=>{
+test.skipIf(Bun.version!==BUN)('the bundled standard client matches its sources (bun tools/client.ts updates it)',()=>{
   expect([current('release'),current('dev')]).toEqual([true,true]);
 });

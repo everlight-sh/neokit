@@ -38,7 +38,7 @@ fn scf_layout_view() -> Arr u8 _
 fn scf_index_js(borrow runtime:Arr u8 _) -> Arr u8 _ = concat("import { start } from ",pj_quote(runtime),";\nstart();\n")
 fn scf_site_css() -> Arr u8 _
   = "body{font-family:system-ui;max-width:60rem;margin:4rem auto;padding:1rem;color:#172033}h1{letter-spacing:-.03em}\n"
-fn scf_gitignore() -> Arr u8 _ = ".neokit/\n.neo-build/\nnode_modules/\n.env\n"
+fn scf_gitignore() -> Arr u8 _ = ".web/\n.neo-build/\nnode_modules/\n.env\n"
 
 private fn scf_fail(borrow message:Arr u8 _) -> Result<i64,Arr u8 _> = Err::<i64,Arr u8 _>(message)
 private fn scf_done() -> Result<i64,Arr u8 _> = Ok::<i64,Arr u8 _>(0)

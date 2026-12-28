@@ -7,12 +7,12 @@ import "std:vec"
 fn task_text(value:Json,key:Arr u8 n) -> Arr u8 _ = json_text(json_get(value,key).value).value
 fn task_bool(value:Json,key:Arr u8 n) -> bool = json_bool(json_get(value,key).value).value
 fn dashboard_error(code:i64,message:Arr u8 n) -> JsonResult = JsonResult {ok=false,value=json_none().value,error=Error {code=code,message=message,position=0}}
-effect(env) fn dashboard_secret() -> Arr u8 _ = env_get("NEOKIT_SESSION_SECRET").value
-effect(env) fn dashboard_origin() -> Arr u8 _ = env_get("NEOKIT_ORIGIN").value
+effect(env) fn dashboard_secret() -> Arr u8 _ = web_setting("SESSION_SECRET").value
+effect(env) fn dashboard_origin() -> Arr u8 _ = web_setting("ORIGIN").value
 ; A file or directory under NEOKIT_DATA_DIR, or "" when it is unset; login
 ; refuses to run without it.
 effect(env) fn dashboard_path(name:Arr u8 n) -> Arr u8 _
-  = let directory=env_get("NEOKIT_DATA_DIR").value in if len(directory)>0 then concat(directory,"/",name) else ""
+  = let directory=web_setting("DATA_DIR").value in if len(directory)>0 then concat(directory,"/",name) else ""
 ; Per-user revocation times: logout ends every earlier session of that user.
 effect(env) fn dashboard_sessions() -> Arr u8 _ = dashboard_path("sessions")
 effect(env) fn dashboard_database() -> DocumentStore = document_store(dashboard_path("tasks.json"))
@@ -77,8 +77,8 @@ effect fn dashboard_load(request:WebRequest) -> DashboardProps
 fn dashboard_login_form(csrf:Arr u8 n,message:Arr u8 m,social:bool) -> WebResponse
   = web_reply(200,concat("<!doctype html><html><head><title>Sign in · NeoKit Tasks</title><link rel=\"stylesheet\" href=\"/site.css\"></head><body><main><h1>Sign in</h1><p>",html_escape(message),"</p>",if social then "<p><a href=\"/oauth\">Sign in with your identity provider</a></p>" else "","<form method=\"post\" action=\"/login\"><input type=\"hidden\" name=\"_csrf\" value=\"",html_escape(csrf),"\"><label>Username<input name=\"username\" autocomplete=\"username\" required></label><label>Password<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label><button>Sign in</button></form></main></body></html>"),"text/html; charset=utf-8")
 effect fn dashboard_login(request:WebRequest) -> WebResponse
-  = let key=dashboard_secret() in let origin=dashboard_origin() in let social=len(env_get("NEOKIT_OAUTH_CLIENT_ID").value)>0 in
-    if len(key)<32 || len(origin)==0 || len(env_get("NEOKIT_ADMIN_PASSWORD_HASH").value)==0 || len(dashboard_sessions())==0 then web_reply(503,"Configure session secret, origin, admin password hash and data directory","text/plain") else
+  = let key=dashboard_secret() in let origin=dashboard_origin() in let social=len(web_setting("OAUTH_CLIENT_ID").value)>0 in
+    if len(key)<32 || len(origin)==0 || len(web_setting("ADMIN_PASSWORD_HASH").value)==0 || len(dashboard_sessions())==0 then web_reply(503,"Configure session secret, origin, admin password hash and data directory","text/plain") else
     if str_equal(request.method,"GET") || str_equal(request.method,"HEAD") then
       let current=web_session_read(request,key,dashboard_sessions()) in if current.authenticated && !str_equal(current.subject,"anonymous") then web_redirect("/dashboard",303) else
       let token=web_session_create("anonymous",key,request.stamp,600000) in if !token.ok then web_reply(503,"Session unavailable","text/plain") else
@@ -92,8 +92,8 @@ effect fn dashboard_login(request:WebRequest) -> WebResponse
     let allowed=if web_rate_limit_client(request,dashboard_path("login-clients"),request.stamp,10,60000)
       then web_rate_limit(dashboard_path("login-rate"),request.stamp,30,60000) else false in
     if !allowed then web_with_header(web_reply(429,"Try again later","text/plain"),"Retry-After","60") else
-    let username=web_form(request,"username").value in let configured=env_get("NEOKIT_ADMIN_USER") in let password=web_form(request,"password").value in
-    if !crypto_equal(username,if configured.present then configured.value else "admin") || !web_password_verify(password,env_get("NEOKIT_ADMIN_PASSWORD_HASH").value) then web_status(dashboard_login_form(session.csrf,"Invalid credentials.",social),401) else
+    let username=web_form(request,"username").value in let configured=web_setting("ADMIN_USER") in let password=web_form(request,"password").value in
+    if !crypto_equal(username,if configured.present then configured.value else "admin") || !web_password_verify(password,web_setting("ADMIN_PASSWORD_HASH").value) then web_status(dashboard_login_form(session.csrf,"Invalid credentials.",social),401) else
     let token=web_session_create(username,key,request.stamp,3600000) in if !token.ok then web_reply(503,"Session unavailable","text/plain") else
       web_session_cookie(web_redirect("/dashboard",303),token.value,3600,str_starts(origin,"https://"))
 effect fn dashboard_logout(request:WebRequest) -> WebResponse
@@ -107,13 +107,13 @@ effect fn dashboard_logout(request:WebRequest) -> WebResponse
       web_session_cookie(web_redirect("/login",303),"",0,secure)
 
 effect fn dashboard_provider()->OAuthProvider
-  = let configured=env_get("NEOKIT_OAUTH_SCOPE") in let provider=oauth_provider(env_get("NEOKIT_OAUTH_AUTHORIZE_URL").value,env_get("NEOKIT_OAUTH_TOKEN_URL").value,env_get("NEOKIT_OAUTH_USERINFO_URL").value,env_get("NEOKIT_OAUTH_CLIENT_ID").value,concat(dashboard_origin(),"/oauth/callback"),if configured.present then configured.value else "openid profile") in
-    let claim=env_get("NEOKIT_OAUTH_SUBJECT_CLAIM") in let provider=if claim.present then oauth_subject_claim(provider,claim.value) else provider in
-    let issuer=env_get("NEOKIT_OIDC_ISSUER") in let jwks=env_get("NEOKIT_OIDC_JWKS_URL") in
+  = let configured=web_setting("OAUTH_SCOPE") in let provider=oauth_provider(web_setting("OAUTH_AUTHORIZE_URL").value,web_setting("OAUTH_TOKEN_URL").value,web_setting("OAUTH_USERINFO_URL").value,web_setting("OAUTH_CLIENT_ID").value,concat(dashboard_origin(),"/oauth/callback"),if configured.present then configured.value else "openid profile") in
+    let claim=web_setting("OAUTH_SUBJECT_CLAIM") in let provider=if claim.present then oauth_subject_claim(provider,claim.value) else provider in
+    let issuer=web_setting("OIDC_ISSUER") in let jwks=web_setting("OIDC_JWKS_URL") in
     if issuer.present || jwks.present then oauth_oidc(provider,issuer.value,jwks.value) else provider
 effect fn dashboard_oauth(request:WebRequest)->WebResponse = neokit_oauth_start(dashboard_provider(),dashboard_secret(),request.stamp)
 effect fn dashboard_oauth_callback(request:WebRequest)->WebResponse
-  = let provider=dashboard_provider() in let identity=neokit_oauth_finish(request,provider,dashboard_secret(),env_get("NEOKIT_OAUTH_CLIENT_SECRET").value) in
+  = let provider=dashboard_provider() in let identity=neokit_oauth_finish(request,provider,dashboard_secret(),web_setting("OAUTH_CLIENT_SECRET").value) in
     if !identity.ok then neokit_oauth_clear(web_reply(401,"Identity provider sign-in failed","text/plain"),provider) else
     let subject=concat("oauth:",base64url_encode(sha256(concat(identity.issuer,":",identity.subject)))) in
     let token=web_session_create(subject,dashboard_secret(),request.stamp,3600000) in

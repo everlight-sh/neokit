@@ -19,7 +19,7 @@ fn test_web_toml_and_index() -> bool
 
 fn test_fixed_files() -> bool
   = same(scf_page_toml(),"loader=\"load\"\nclient=true\n")
-    && same(scf_gitignore(),".neokit/\n.neo-build/\nnode_modules/\n.env\n")
+    && same(scf_gitignore(),".web/\n.neo-build/\nnode_modules/\n.env\n")
     && text_starts(scf_launcher(),"#!/bin/sh\nset -eu\n") && text_ends(scf_launcher(),"exec \"$project/vendor/neokit-sdk/framework/neokit\" \"$@\"\n")
     && text_ends(scf_layout_view(),"</body></html>\n") && text_starts(scf_page_neo(),"import \"pkg:neokit\"\n")
 

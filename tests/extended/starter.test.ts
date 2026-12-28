@@ -24,7 +24,7 @@ test.skipIf(!DB)("the starter: create, build without Bun, sign in, notes, live u
     const data = join(home, "data");
     const server = { env: { NEO_WEB_DATA_DIR: data } };
     let cookie = "";
-    await running(join(project, ".neokit/build/server"), server, async ({ port }) => {
+    await running(join(project, ".web/build/server"), server, async ({ port }) => {
       const origin = { Origin: `http://127.0.0.1:${port}`, "Content-Type": "application/x-www-form-urlencoded" };
       const post = (path: string, fields: Record<string, string>, headers: Record<string, string> = {}) =>
         request(port, path, { method: "POST", body: form(fields), headers: { ...origin, ...headers } });
@@ -40,14 +40,17 @@ test.skipIf(!DB)("the starter: create, build without Bun, sign in, notes, live u
       expect((await post("/login/check", { ...account, action: "create" })).header("Location")).toBe("/login?problem=taken");
       const csrf = /name="_csrf" value="([^"]+)"/.exec((await request(port, "/", { headers: { Cookie: cookie } })).text)![1];
       expect((await post("/notes", { action: "add", text: "x" }, { Cookie: cookie })).status).toBe(403);
-      for (const text of ["first", "<b>second</b>"]) expect((await post("/notes", { action: "add", text, _csrf: csrf }, { Cookie: cookie })).status).toBe(303);
+      for (const text of ["first", "<b>second</b>"]) {
+        expect((await post("/notes", { action: "add", text, _csrf: csrf }, { Cookie: cookie })).status).toBe(303);
+        await Bun.sleep(3); // notes are in the order of their milliseconds
+      }
       expect((await post("/notes", { action: "add", text: " ", _csrf: csrf }, { Cookie: cookie })).status).toBe(422);
       const page = (await request(port, "/", { headers: { Cookie: cookie } })).text;
       expect(page.indexOf("&lt;b&gt;second&lt;/b&gt;")).toBeGreaterThan(0);
       expect(page.indexOf("first")).toBeGreaterThan(page.indexOf("second"));
     });
     // Everything is still there after a restart, and signing out ends the session.
-    await running(join(project, ".neokit/build/server"), server, async ({ port }) => {
+    await running(join(project, ".web/build/server"), server, async ({ port }) => {
       const text = (await request(port, "/", { headers: { Cookie: cookie } })).text;
       expect(text).toContain("first");
       const _csrf = /name="_csrf" value="([^"]+)"/.exec(text)![1];

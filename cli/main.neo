@@ -471,11 +471,11 @@ private fn cmd_unique(borrow sorted:Arr Arr u8 _ _) -> Arr Arr u8 _ _
       next (if i>0 && text_equal(text_word(sorted,i),text_word(sorted,i-1)) then out else push(out,text_word(sorted,i)), i+1) yield out
 ; fingerprint(app): the modification time of every file under the
 ; application, ROOT/src, ROOT/cli and ROOT/client (not entering
-; node_modules, .git, .neo-build, .neokit, __pycache__ or the application's
+; node_modules, .git, .neo-build, .web, .neokit, __pycache__ or the application's
 ; vendor/neokit-sdk), and of ROOT/package.json and ROOT/bun.lock. Sorted
 ; "PATH\0MTIME_NS" entries; files that vanish while it runs are left out.
 effect(fs) fn cmd_fingerprint(borrow root:Arr u8 _, borrow app:Arr u8 _) -> Arr Arr u8 _ _
-  = let skip=HostWalkSkip { names=text_split("node_modules .git .neo-build .neokit __pycache__"," "), hidden=false,
+  = let skip=HostWalkSkip { names=text_split("node_modules .git .neo-build .web .neokit __pycache__"," "), hidden=false,
                             paths=text_one(host_join(app,"vendor/neokit-sdk")) } in
     let bases=push(push(push(text_one(app),host_join(root,"src")),host_join(root,"cli")),host_join(root,"client")) in
     let walked=loop (out=text_words(), b=0) while b<len(bases)

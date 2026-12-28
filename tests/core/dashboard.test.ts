@@ -1,5 +1,5 @@
 // Real login, CSRF, per-user authorization and durable concurrent CRUD (examples/dashboard).
-// NEOKIT_DASHBOARD_BINARY runs it against a prebuilt server (or a wrapper that
+// NEO_WEB_DASHBOARD_BINARY runs it against a prebuilt server (or a wrapper that
 // starts one, as tests/tools/linux_container.ts does) instead of building it.
 import { test, expect } from "bun:test";
 import { createHmac, pbkdf2Sync } from "node:crypto";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { ROOT, check, freePort, jsonDumps, neokit, request, running, urlencode, withTemporary } from "../lib";
 
 const OUT = join(ROOT, "build/dashboard");
-const binary = process.env.NEOKIT_DASHBOARD_BINARY ?? (neokit(["build", "--app", join(ROOT, "examples/dashboard"), "--out", OUT]), join(OUT, "server"));
+const binary = process.env.NEO_WEB_DASHBOARD_BINARY ?? (neokit(["build", "--app", join(ROOT, "examples/dashboard"), "--out", OUT]), join(OUT, "server"));
 
 const b64 = (value: string | Uint8Array) => Buffer.from(value).toString("base64url");
 /** A v1 token (no issue time, still accepted) or, with `issued`, a v2 token. */
@@ -33,7 +33,7 @@ test("dashboard", async () => {
     const salt = Buffer.from("0123456789abcdef"), password = "correct-horse-test-password";
     const encoded = "p1.600000." + b64(salt) + "." + b64(pbkdf2Sync(password, salt, 600000, 32, "sha256"));
     const chosen = await freePort(), origin = `http://127.0.0.1:${chosen}`;
-    const environment = { NEOKIT_SESSION_SECRET: key, NEOKIT_ORIGIN: origin, NEOKIT_ADMIN_PASSWORD_HASH: encoded, NEOKIT_DATA_DIR: directory };
+    const environment = { NEO_WEB_SESSION_SECRET: key, NEO_WEB_ORIGIN: origin, NEO_WEB_ADMIN_PASSWORD_HASH: encoded, NEO_WEB_DATA_DIR: directory };
     const stored = () => JSON.parse(readFileSync(join(directory, "tasks.json"), "utf8"));
     let cookie = "", wrong = "", form: Record<string, string> = {}, ids: string[] = [];
 

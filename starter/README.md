@@ -4,7 +4,7 @@ A small web application in Neo: a sign-in page, notes stored in the built-in
 database, and a page that updates itself in every open browser.
 
     neo dev      run it at http://127.0.0.1:8094 and rebuild on every change
-    neo build    make one server program in .neokit/build/server
+    neo build    make one server program in .web/build/server
 
 | File | What it does |
 |---|---|

@@ -327,7 +327,7 @@ private effect(fs) fn gen_digest_file(move d:GenDigest, borrow base:Arr u8 _, bo
       Ok(data) => d with { stream=sha256_stream_add(sha256_stream_add(sha256_stream_add(d.stream,host_normalize(base)),relative),data) }
     }
 private effect(fs) fn gen_digest_base(move d:GenDigest, borrow base:Arr u8 _) -> GenDigest
-  = let skip=push(push(push(push(push(push(push(text_words(),"node_modules"),".git"),"__pycache__"),".neo-build"),"build"),".next"),".neokit") in
+  = let skip=push(push(push(push(push(push(push(push(text_words(),"node_modules"),".git"),"__pycache__"),".neo-build"),"build"),".next"),".web"),".neokit") in
     let walked=host_walk(host_normalize(base),skip,false) in
     loop (s=d, i:i64{i>=0}=0) while len(s.err)==0 && i<len(walked)
       next (loop (t=s, j=0) while len(t.err)==0 && j<len(walked[i].names) next (gen_digest_file(t,base,walked[i].path,text_word(walked[i].names,j)), j+1) yield t, i+1)
@@ -734,7 +734,7 @@ effect(fs) fn gen_validate_output(borrow root:Arr u8 _, borrow app:Arr u8 _, bor
   = if host_path_equal(out,app) || gen_path_member(host_parents(app),out) || host_path_equal(out,root) || gen_path_member(host_parents(root),out)
     then gen_fail("Build output must not replace source directories") else
     let fixed=push(push(push(push(text_words(),host_join(root,"src")),host_join(root,"cli")),host_join(root,"client")),host_join(root,"tests")) in
-    let sources=if host_path_equal(out,host_join(app,".neokit/build")) then fixed else push(fixed,app) in
+    let sources=if host_path_equal(out,host_join(app,".web/build")) then fixed else push(fixed,app) in
     let parents=host_parents(out) in
     let inside=loop (i=0, found=false) while !found && i<len(sources)
       next (i+1, host_path_equal(text_word(sources,i),out) || gen_path_member(parents,text_word(sources,i))) yield found in

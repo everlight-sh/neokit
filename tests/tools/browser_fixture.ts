@@ -67,13 +67,13 @@ async function main(interrupted: Promise<never>) {
     running(join(ROOT, "build/features/server"), {}, async ({ port: features }) => {
       let number = await freePort();
       const origin = `http://127.0.0.1:${number}`;
-      return running(join(ROOT, "build/dashboard/server"), { workers: 2, env: { NEOKIT_DATA_DIR: data, NEOKIT_SESSION_SECRET: key, NEOKIT_ORIGIN: origin, NEOKIT_ADMIN_PASSWORD_HASH: encoded }, port: number }, async ({ port: dashboard }) => {
+      return running(join(ROOT, "build/dashboard/server"), { workers: 2, env: { NEO_WEB_DATA_DIR: data, NEO_WEB_SESSION_SECRET: key, NEO_WEB_ORIGIN: origin, NEOKIT_ADMIN_PASSWORD_HASH: encoded }, port: number }, async ({ port: dashboard }) => {
         number = await freePort();
-        return running(join(release, "server"), { env: { NEOKIT_ORIGIN: `http://127.0.0.1:${number}`, NEOKIT_CACHE_DIR: cache }, port: number }, async ({ port: lab }) => {
+        return running(join(release, "server"), { env: { NEO_WEB_ORIGIN: `http://127.0.0.1:${number}`, NEO_WEB_CACHE_DIR: cache }, port: number }, async ({ port: lab }) => {
           const devport = await freePort();
           const devlog = openSync(join(directory, "dev.log"), "w");
           const dev = new Supervised(join(ROOT, "neokit"), ["dev", "--app", app, "--out", join(directory, "dev"), "--port", String(devport)], {
-            env: { ...process.env, NEOKIT_ORIGIN: `http://127.0.0.1:${devport}` }, stdout: devlog, stderr: devlog,
+            env: { ...process.env, NEO_WEB_ORIGIN: `http://127.0.0.1:${devport}` }, stdout: devlog, stderr: devlog,
           });
           try {
             await dev.started;

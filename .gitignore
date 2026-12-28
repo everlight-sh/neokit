@@ -10,5 +10,6 @@
 **/dist-static/
 **/out/
 /data/
+/.web/
 /.neokit/
 .env

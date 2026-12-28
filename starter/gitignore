@@ -1,4 +1,4 @@
-.neokit/
+.web/
 .neo-build/
 node_modules/
 data/

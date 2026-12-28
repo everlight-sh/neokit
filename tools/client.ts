@@ -5,13 +5,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+/** The Bun that client/built was made with: another one bundles the same sources a little differently. */
+export const BUN = "1.3.13";
 const root = resolve(import.meta.dir, "..");
 /** The files of one profile, bundled as cli/build.neo bundles an application's own client. */
 export function bundle(profile: "release" | "dev", out: string) {
   const dev = profile === "dev";
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const done = spawnSync("bun", ["build", "client/index.js", "--target=browser", "--format=esm", "--splitting", "--reject-unresolved",
+  const done = spawnSync(process.execPath, ["build", "client/index.js", "--target=browser", "--format=esm", "--splitting", "--reject-unresolved",
     `--entry-naming=${dev ? "client.js" : "client-[hash].js"}`, "--chunk-naming=chunk-[hash].js", `--outdir=${out}`, dev ? "--sourcemap=linked" : "--minify"], { cwd: root, encoding: "utf8" });
   if (done.status !== 0) throw new Error(done.stderr);
 }
@@ -26,6 +28,7 @@ export function current(profile: "release" | "dev") {
     return code(files(fresh)) === code(files(join(root, "client/built", profile)));
   } finally { rmSync(fresh, { recursive: true, force: true }); }
 }
+if (import.meta.main && Bun.version !== BUN) { console.error(`client/built is made with Bun ${BUN}; this is ${Bun.version}`); process.exit(1); }
 if (import.meta.main) for (const profile of ["release", "dev"] as const) {
   if (!process.argv.includes("--check")) bundle(profile, join(root, "client/built", profile));
   else if (!current(profile)) { console.error(`client/built/${profile} is out of date: run bun tools/client.ts`); process.exit(1); }

@@ -35,8 +35,8 @@ function startStreaming({ document: doc = globalThis.document, beforeReplace, af
           continue;
         }
         const valid = safeFragment(payload.content);
-        for (const listener of listeners)
-          listener.beforeReplace?.(target);
+        for (const listener2 of listeners)
+          listener2.beforeReplace?.(target);
         if (valid)
           target.replaceChildren(payload.content);
         else
@@ -46,8 +46,8 @@ function startStreaming({ document: doc = globalThis.document, beforeReplace, af
         target.dataset.webStreamedMs = String(doc.defaultView.performance.now());
         payload.remove();
         marker.remove();
-        for (const listener of listeners)
-          listener.afterReplace?.(target);
+        for (const listener2 of listeners)
+          listener2.afterReplace?.(target);
         doc.dispatchEvent(new doc.defaultView.CustomEvent("web:streamed", { detail: { id, target, state: target.dataset.webState } }));
       }
       for (const marker of doc.querySelectorAll("template[data-web-stream-end]")) {
@@ -513,7 +513,7 @@ function start({ widgets = {} } = {}) {
     if (mode === "visible" && typeof IntersectionObserver === "function") {
       return new Promise((resolve) => {
         const observer = new IntersectionObserver((entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
+          if (entries.some((entry2) => entry2.isIntersecting)) {
             observer.disconnect();
             resolve();
           }
@@ -636,19 +636,19 @@ function start({ widgets = {} } = {}) {
       event.preventDefault();
       if (forms.has(form))
         return;
-      const controller = new AbortController;
-      forms.set(form, controller);
+      const controller2 = new AbortController;
+      forms.set(form, controller2);
       form.setAttribute("aria-busy", "true");
-      const status = form.querySelector("[data-web-status]");
+      const status2 = form.querySelector("[data-web-status]");
       const say = (kind, fallback) => {
-        if (status)
-          status.textContent = message(form, kind, fallback);
+        if (status2)
+          status2.textContent = message(form, kind, fallback);
       };
       say("pending", "Saving…");
       try {
         const entries = new FormData(form, event.submitter);
         const files = [...entries.values()].some((value) => typeof value !== "string");
-        const response = await fetch(sent.action, { method: "POST", body: files ? entries : new URLSearchParams(entries), credentials: "same-origin", signal: controller.signal });
+        const response = await fetch(sent.action, { method: "POST", body: files ? entries : new URLSearchParams(entries), credentials: "same-origin", signal: controller2.signal });
         if (!response.ok) {
           const plain = response.headers.get("content-type")?.startsWith("text/plain");
           const text = plain ? (await response.text()).trim() : "";
@@ -660,8 +660,8 @@ function start({ widgets = {} } = {}) {
         else
           say("success", "Saved.");
       } catch (error) {
-        if (error.name !== "AbortError" && status)
-          status.textContent = error.shown ? error.message : message(form, "failure", "Something went wrong. Please try again.");
+        if (error.name !== "AbortError" && status2)
+          status2.textContent = error.shown ? error.message : message(form, "failure", "Something went wrong. Please try again.");
       } finally {
         forms.delete(form);
         form.removeAttribute("aria-busy");
@@ -723,8 +723,8 @@ function start({ widgets = {} } = {}) {
       return;
     if (prefetched.size >= 20)
       prefetched.delete(prefetched.keys().next().value);
-    const entry = { text: null, settled: false, expires: Date.now() + 30000 };
-    prefetched.set(key, entry);
+    const entry2 = { text: null, settled: false, expires: Date.now() + 30000 };
+    prefetched.set(key, entry2);
     const controller = new AbortController;
     prefetchControllers.add(controller);
     try {
@@ -732,14 +732,14 @@ function start({ widgets = {} } = {}) {
       const control = response.headers.get("cache-control") || "";
       const age = Number(/max-age=(\d+)/.exec(control)?.[1] || 0);
       if (response.ok && !response.redirected && /(^|,)\s*public\b/.test(control) && age > 0 && response.headers.get("content-type")?.includes("text/html")) {
-        entry.text = await response.text();
-        entry.expires = Date.now() + Math.min(age * 1000, 30000);
+        entry2.text = await response.text();
+        entry2.expires = Date.now() + Math.min(age * 1000, 30000);
       } else
-        entry.expires = Date.now() + 1e4;
+        entry2.expires = Date.now() + 1e4;
     } catch {
       prefetched.delete(key);
     } finally {
-      entry.settled = true;
+      entry2.settled = true;
       prefetchControllers.delete(controller);
     }
   }
@@ -785,5 +785,5 @@ function start({ widgets = {} } = {}) {
 // client/index.js
 start();
 
-//# debugId=3D2D66553AFDB7C664756E2164756E21
+//# debugId=076A9A4D520B2CFF64756E2164756E21
 //# sourceMappingURL=client.js.map

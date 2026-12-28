@@ -1,4 +1,11 @@
-# NeoKit — public alpha 0.1.0-alpha.3
+# web
+
+Neo's web framework, called NeoKit until 0.1. This branch is version 0.3, the
+`web` extension of the coming Neo 0.3.0: `neo add web` or `neo init --web app`
+will install it, then `neo dev` and `neo build` run and build the site. Until
+that Neo is published, use the [NeoKit 0.1.0-alpha.3 release](docs/alpha-release.md)
+with Neo 0.2.28, or this source with a Neo built from its `main` branch.
+Settings are named `NEO_WEB_…`; their old `NEOKIT_…` names still work.
 
 HTML-first applications with native Neo SSR, static export, typed templates and optional browser modules. `neoc` compiles the deployed server; it never starts Bun, Node, a database subprocess or a JS engine. Build tools run on the developer machine. This is an independent framework, with the supported profiles and remaining gaps below.
 
@@ -125,7 +132,7 @@ quantity={type="int",min=0,max=1000}
 published="bool"
 ```
 
-Its Neo handler receives `(request:WebRequest,input:SaveItem)`. Generated code parses JSON or form fields, returns 400 for malformed input and 422 for invalid fields, then calls the checked handler. Bounds count UTF-8 bytes for text. Mutations require the configured `NEOKIT_ORIGIN` by default; deliberate public/token-auth APIs can set `csrf=false`. Application auth guards must additionally validate the signed session and its CSRF token, as the dashboard example does. This is schema-driven action code generation, not arbitrary remote function invocation.
+Its Neo handler receives `(request:WebRequest,input:SaveItem)`. Generated code parses JSON or form fields, returns 400 for malformed input and 422 for invalid fields, then calls the checked handler. Bounds count UTF-8 bytes for text. Mutations require the configured `NEO_WEB_ORIGIN` by default; deliberate public/token-auth APIs can set `csrf=false`. Application auth guards must additionally validate the signed session and its CSRF token, as the dashboard example does. This is schema-driven action code generation, not arbitrary remote function invocation.
 
 ## Authentication and databases
 
@@ -136,28 +143,28 @@ Scaffolded applications can import the public modules directly: `pkg:neokit/auth
 ```sh
 ./neokit password
 # Put the resulting hash in your local environment; never put plaintext passwords in arguments.
-export NEOKIT_ADMIN_PASSWORD_HASH='p1.600000.…'
-export NEOKIT_SESSION_SECRET='a-random-secret-of-at-least-32-bytes'
-export NEOKIT_ORIGIN='http://127.0.0.1:8094'
-export NEOKIT_DATA_DIR='/path/to/private/app-data'
-mkdir -p "$NEOKIT_DATA_DIR"
+export NEO_WEB_ADMIN_PASSWORD_HASH='p1.600000.…'
+export NEO_WEB_SESSION_SECRET='a-random-secret-of-at-least-32-bytes'
+export NEO_WEB_ORIGIN='http://127.0.0.1:8094'
+export NEO_WEB_DATA_DIR='/path/to/private/app-data'
+mkdir -p "$NEO_WEB_DATA_DIR"
 ./neokit migrate --app examples/dashboard
 ./neokit serve --app examples/dashboard --out build/dashboard
 ```
 
 An application that keeps its own accounts, as the one from `neo init --web` does, can leave the session key to `web_secret(path)`: it makes a random key in a file that only this user can read, and reads that file once per process. `web_session(request,secret_file,directory)` reads the session with that key. It gives what `web_session_read` gives, but a process checks each cookie's signature only once, and reads whether the session was revoked once per request, so a page's guard and loader can both ask.
 
-`NEOKIT_ADMIN_USER` defaults to `admin`. The embedded document store serializes transactions with a separate flock file, writes a new document, fsyncs it, atomically renames it and fsyncs the directory. It limits documents to 16 MiB; the example caps tasks at 10,000. It is a local single-file JSON store, with no joins, indexes or SQLite compatibility. `app/migrate.neo` returns `IntResult`; migrations and schema versions remain explicit application code.
+`NEO_WEB_ADMIN_USER` defaults to `admin`. The embedded document store serializes transactions with a separate flock file, writes a new document, fsyncs it, atomically renames it and fsyncs the directory. It limits documents to 16 MiB; the example caps tasks at 10,000. It is a local single-file JSON store, with no joins, indexes or SQLite compatibility. `app/migrate.neo` returns `IntResult`; migrations and schema versions remain explicit application code.
 
 The reusable PostgreSQL package supports native v3 wire connections over caller-owned TCP/TLS, trust or SCRAM-SHA-256 auth, parameterized extended queries, SQL error recovery and bounded connection-pool bookkeeping. Results preserve text/NULL values rather than coercing decimal or large integers. The caller supplies credentials, verified transport, deadlines and resource cleanup. See [database profile](../neo-libs/postgres/README.md). The reusable SELECT/INSERT/UPDATE/DELETE builder quotes checked identifiers, binds values separately, supports null-safe equality filters and requires explicit mutation predicates. There is no ORM, MD5 auth, COPY or binary-column codec. A standalone independent protocol peer tests authentication, framing, injection-shaped parameters and reuse; The async suite also exercises a real PostgreSQL server using SCRAM.
 
-Optional provider login uses native OAuth2 authorization-code flow with PKCE S256, signed provider-bound state, a browser challenge cookie and authenticated HTTPS userinfo. Configure `NEOKIT_OAUTH_AUTHORIZE_URL`, `NEOKIT_OAUTH_TOKEN_URL`, `NEOKIT_OAUTH_USERINFO_URL`, `NEOKIT_OAUTH_CLIENT_ID`, optional `NEOKIT_OAUTH_CLIENT_SECRET`, `NEOKIT_OAUTH_SCOPE` and `NEOKIT_OAUTH_SUBJECT_CLAIM` (default `sub`). Register the exact `${NEOKIT_ORIGIN}/oauth/callback` URL. Providers must expose a stable subject in userinfo. Set both `NEOKIT_OIDC_ISSUER` and `NEOKIT_OIDC_JWKS_URL` to enable native RS256 ID-token/JWKS validation with exact issuer/audience, expiry, nonce and matching userinfo subject. This requires `openid` scope and the `sub` claim. [The shared library profile](../neo-libs/jwt/README.md) lists supported algorithms and limits. No real provider account was configured during these tests.
+Optional provider login uses native OAuth2 authorization-code flow with PKCE S256, signed provider-bound state, a browser challenge cookie and authenticated HTTPS userinfo. Configure `NEO_WEB_OAUTH_AUTHORIZE_URL`, `NEO_WEB_OAUTH_TOKEN_URL`, `NEO_WEB_OAUTH_USERINFO_URL`, `NEO_WEB_OAUTH_CLIENT_ID`, optional `NEO_WEB_OAUTH_CLIENT_SECRET`, `NEO_WEB_OAUTH_SCOPE` and `NEO_WEB_OAUTH_SUBJECT_CLAIM` (default `sub`). Register the exact `${NEOKIT_ORIGIN}/oauth/callback` URL. Providers must expose a stable subject in userinfo. Set both `NEO_WEB_OIDC_ISSUER` and `NEO_WEB_OIDC_JWKS_URL` to enable native RS256 ID-token/JWKS validation with exact issuer/audience, expiry, nonce and matching userinfo subject. This requires `openid` scope and the `sub` claim. [The shared library profile](../neo-libs/jwt/README.md) lists supported algorithms and limits. No real provider account was configured during these tests.
 
 ## Caching, streaming and assets
 
 Public SSR pages can set `cache_ttl=60`, `stale_ttl=300`, `cache_tag="catalog"`. The shared native file cache publishes entries atomically; keys include build identity, path, tag generation and the query parameters listed in `cache_query=["page","category"]`. Without `cache_query`, a request with any query string bypasses the cache, so arbitrary URLs cannot fill the cache directory. Cached responses send `Vary: X-Web-Fragment` so shared caches keep full documents and fragments apart. Requests with cookies or Authorization bypass the cache. `web_cache_invalidate_tag` invalidates captured tag generations without publishing a racing stale render under a new generation. HIT, MISS and STALE responses identify cache behavior. Static routes and public caches must not contain private data.
 
-A stale hit returns existing HTML and enqueues native background revalidation. Run `./neokit revalidate --app … --out …` alongside the server, with the same `NEOKIT_CACHE_DIR`, a random `NEOKIT_REVALIDATE_TOKEN` of at least 32 bytes, and `NEOKIT_REVALIDATE_HOST`/`NEOKIT_REVALIDATE_PORT` (127.0.0.1/8094 by default). The queue is bounded, deduplicated briefly and drained by a separate native worker. A crashed worker can lose a drained job; hard expiry still forces a fresh render. The cache keeps at most 4,096 entries of up to 8 MiB each, in fixed slot files, and the revalidation worker deletes expired entries about once a minute. When upgrading from a NeoKit that predates neo-libs, empty `NEOKIT_CACHE_DIR`: files in the old format are never read or removed.
+A stale hit returns existing HTML and enqueues native background revalidation. Run `./neokit revalidate --app … --out …` alongside the server, with the same `NEO_WEB_CACHE_DIR`, a random `NEO_WEB_REVALIDATE_TOKEN` of at least 32 bytes, and `NEO_WEB_REVALIDATE_HOST`/`NEO_WEB_REVALIDATE_PORT` (127.0.0.1/8094 by default). The queue is bounded, deduplicated briefly and drained by a separate native worker. A crashed worker can lose a drained job; hard expiry still forces a fresh render. The cache keeps at most 4,096 entries of up to 8 MiB each, in fixed slot files, and the revalidation worker deletes expired entries about once a minute. When upgrading from a NeoKit that predates neo-libs, empty `NEO_WEB_CACHE_DIR`: files in the old format are never read or removed.
 
 Pages and APIs can opt into `async=true`: native database and network waits suspend the loader while its worker serves other requests. A `stream=true` endpoint can send a shell and independent deferred HTML sections, with cancellation, deadlines and bounded cooperative backpressure. `async=true` also allows the stream handler to wait before sending its shell. See [async rendering and streaming](docs/async-rendering.md), [the PostgreSQL/network example](examples/features/app/async/route.neo), and [the raw chunk example](examples/features/app/stream/route.neo). This is an HTML/widget model, without React/RSC compatibility.
 
@@ -206,7 +213,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --entrypoi
 docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 ```
 
-The checked-in Compose example runs the dashboard, persistent volumes, a read-only app container with init for PID 1 signal forwarding, native readiness probes and a TLS proxy. A stale-cache application can add `-f deploy/revalidation.compose.yaml`, set `NEOKIT_APP` and `NEOKIT_REVALIDATE_TOKEN`, and run the packaged native worker sharing its cache volume. No cloud-specific adapters, edge-runtime distribution, distributed cache coordination, deployment rollbacks or hosted control plane are implemented.
+The checked-in Compose example runs the dashboard, persistent volumes, a read-only app container with init for PID 1 signal forwarding, native readiness probes and a TLS proxy. A stale-cache application can add `-f deploy/revalidation.compose.yaml`, set `NEO_WEB_APP` and `NEO_WEB_REVALIDATE_TOKEN`, and run the packaged native worker sharing its cache volume. No cloud-specific adapters, edge-runtime distribution, distributed cache coordination, deployment rollbacks or hosted control plane are implemented.
 
 ## Remaining gaps
 

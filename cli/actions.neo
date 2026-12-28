@@ -62,7 +62,7 @@ fn act_adapter(borrow config:Json, borrow key:Arr u8 _) -> Result<ActAdapter,Arr
         if len(s.err)>0 then Err::<ActAdapter,Arr u8 _>(s.err) else
         let csrf=toml_get_bool(config,"csrf",true) in
         if !csrf.ok then Err::<ActAdapter,Arr u8 _>("Typed action csrf must be a boolean") else
-        let guard=if csrf.value then "if !web_same_origin(request,env_get(\"NEOKIT_ORIGIN\").value) then web_reply(403,\"Invalid action origin\",\"text/plain\") else " else "" in
+        let guard=if csrf.value then "if !web_same_origin(request,web_setting(\"ORIGIN\").value) then web_reply(403,\"Invalid action origin\",\"text/plain\") else " else "" in
         let checks=if len(s.checks)==0 then "true" else text_join(s.checks," && ") in
         Ok::<ActAdapter,Arr u8 _>(ActAdapter { present=true, code=concat(
           "effect fn ",key,"(request:WebRequest) -> WebResponse = ",guard,
